@@ -4,267 +4,800 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#080d1c">
-  <meta name="description" content="TINA helps students learn concepts, explore careers, and build practical skills with AI.">
-  <meta name="google-site-verification" content="bJ7m9w5YTeohUGyRQ6tzwuaOJaloEUa48eIeke-eunc" />
-  <title>TINA | Your AI Learning Companion</title>
-
+  <meta name="theme-color" content="#7954ee">
+  <title>TINA | Intelligent Navigation Assistant</title>
   <link rel="stylesheet" href="/style.css">
-
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 </head>
 <body>
-  <header class="navbar">
-    <a class="brand" href="#" aria-label="TINA home">
-      <span class="brand-icon">✦</span>
-      <span>TINA<span class="brand-dot">.</span></span>
-    </a>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">✦</div>
+      <div class="brand-copy">
+        <h1>TINA</h1>
+        <small>Your Intelligent Navigation Assistant</small>
+      </div>
+      <button class="collapse" id="collapseButton" aria-label="Collapse sidebar">«</button>
+    </div>
 
-    <nav class="nav-links" aria-label="Main navigation">
-      <a href="#home">Home</a>
-      <a href="#features">Explore</a>
-      <a href="#features">Learning</a>
+    <nav aria-label="Main navigation">
+      <button class="nav-item active" data-screen="homeView">🏠 <span>Home</span></button>
+      <button class="nav-item" id="newChatButton">✚ <span>New Chat</span></button>
+      <p class="nav-label">EXPLORE</p>
+      <button class="nav-item" data-screen="roadmapsView">♧ <span>Career Roadmaps</span></button>
+      <button class="nav-item" data-prompt="Teach me a topic step by step">📖 <span>Learning Studio</span></button>
+      <button class="nav-item" data-prompt="Suggest beginner-friendly coding projects">‹/› <span>Project Lab</span></button>
+      <button class="nav-item" data-prompt="Recommend free learning resources">📁 <span>Resources</span></button>
     </nav>
 
-    <a class="nav-cta" href="#ask-tina">Ask TINA <span>↗</span></a>
-  </header>
+    <div class="recent">
+      <p class="nav-label">QUICK CHATS</p>
+      <button data-prompt="Give me an AI/ML Engineer roadmap">▣ AI/ML Engineer Roadmap</button>
+      <button data-prompt="Give me a Full Stack Development roadmap">▣ Full Stack Development</button>
+      <button data-prompt="Explain BBA career options">▣ BBA Career Options</button>
+      <button data-prompt="Explain Agriculture Technology careers">▣ Agriculture Technology</button>
+      <button data-prompt="Teach me Python basics">▣ Python Basics</button>
+    </div>
 
-  <main>
-    <section class="hero" id="home">
-      <div class="hero-copy">
-        <div class="eyebrow"><span>✦</span> YOUR INTELLIGENT NAVIGATION ASSISTANT</div>
+    <div class="sidebar-bottom">
+      <button class="nav-item" data-prompt="Help me configure my learning preferences">⚙ <span>Settings</span></button>
+      <button class="nav-item" data-prompt="How can I use TINA?">❔ <span>Help &amp; Support</span></button>
+      <div class="profile">
+        <div class="avatar">👤</div>
+        <div><b>Student</b><small>Local learning profile</small></div>
+      </div>
+    </div>
+  </aside>
 
-        <h1>Your future starts<br>with <span class="gradient-text">TINA.</span></h1>
-
-        <p class="hero-description">
-          Learn new skills, understand difficult concepts, explore career
-          paths, and turn your ideas into real projects with your AI guide.
-        </p>
-
-        <form class="chat-box" id="careerForm">
-          <span class="input-sparkle" aria-hidden="true">✦</span>
-          <input
-            id="careerInput"
-            type="text"
-            placeholder="Ask anything... e.g. Create an AI engineer roadmap"
-            aria-label="Your question for TINA"
-            maxlength="4000"
-            required
-          >
-          <button id="askButton" type="submit">Ask TINA <span>↗</span></button>
-        </form>
-
-        <p class="input-hint">Your AI study companion · Learn at your own pace</p>
-
-        <div class="quick-prompts" aria-label="Try asking TINA">
-          <button type="button" class="prompt-chip" data-prompt="Create a beginner roadmap to become an AI engineer">✦ AI roadmap</button>
-          <button type="button" class="prompt-chip" data-prompt="Explain Python variables with simple examples">⌘ Learn Python</button>
-          <button type="button" class="prompt-chip" data-prompt="Suggest three beginner-friendly coding projects">↗ Project ideas</button>
+  <main class="main">
+    <header class="topbar">
+      <div class="greeting">
+        <span class="sun">☀️</span>
+        <div>
+          <b id="greetingTitle">Welcome, Student!</b>
+          <small>Big dreams. Right guidance. Let's make it happen.</small>
         </div>
       </div>
+      <input id="searchBox" class="search" placeholder="⌕ Search or ask TINA..." aria-label="Search or ask TINA">
+      <button class="icon-btn" id="notificationButton" title="Notifications">♧</button>
+      <button class="icon-btn" id="themeButton" title="Toggle dark mode">☾</button>
+    </header>
 
-      <div class="hero-visual" aria-label="TINA AI assistant illustration">
-        <div class="orbit orbit-one"></div>
-        <div class="orbit orbit-two"></div>
-        <div class="glow-ball"></div>
+    <div class="dashboard">
+      <section class="center-column">
+        <div id="homeView">
+          <section class="hero">
+            <div class="hero-copy">
+              <h2>Hi! I'm <strong>TINA</strong> <span>♡</span></h2>
+              <h3>Your AI Learning &amp; Career Guide</h3>
+              <p>I'm here to help you learn, explore career options, build skills, create projects and achieve your goals. What would you like to do today?</p>
+              <div class="pills">
+                <button data-prompt="Help me choose a career">Career Guidance</button>
+                <button data-prompt="Explain a difficult topic simply">Study Help</button>
+                <button data-prompt="Suggest a practical project">Project Ideas</button>
+                <button data-prompt="Help me plan my goals">Learning Plan</button>
+              </div>
+            </div>
+            <div class="hero-art">
+              <div class="hero-glow"></div>
+              <img src="/static/images/tina.png" alt="TINA AI learning assistant" onerror="this.style.display='none'">
+              <div class="hero-note">Here<br>to help<br>you! ♡</div>
+            </div>
+          </section>
 
-        <div class="robot">
-          <div class="robot-antenna"></div>
-          <div class="robot-head">
-            <div class="robot-ear ear-left"></div>
-            <div class="robot-ear ear-right"></div>
-            <div class="robot-face">
-              <span class="robot-eye"></span>
-              <span class="robot-eye"></span>
-              <span class="robot-smile"></span>
+          <section class="feature-grid">
+            <article class="feature lavender">
+              <div class="feature-icon">◉</div><h3>Explore Career Paths</h3>
+              <p>Get step-by-step roadmaps for technology, agriculture and more.</p>
+              <button data-screen="roadmapsView">➜</button>
+            </article>
+            <article class="feature blue">
+              <div class="feature-icon">📘</div><h3>Learn with TINA</h3>
+              <p>Easy explanations, examples, study notes and practice.</p>
+              <button data-prompt="Teach me a topic from beginner to advanced level">➜</button>
+            </article>
+            <article class="feature pink">
+              <div class="feature-icon">‹/›</div><h3>Build Projects</h3>
+              <p>Hands-on project ideas with practical implementation steps.</p>
+              <button data-prompt="Suggest a beginner project with complete implementation steps">➜</button>
+            </article>
+            <article class="feature mint">
+              <div class="feature-icon">🌱</div><h3>Explore Courses</h3>
+              <p>Discover learning paths across engineering and other fields.</p>
+              <button data-prompt="Show me courses and career options after 12th">➜</button>
+            </article>
+          </section>
+
+          <section class="suggestions">
+            <h3>✦ Suggested for you</h3>
+            <div class="suggestion-grid">
+              <button data-career="aiml"><span>🧠</span><b>AI/ML Engineer Roadmap</b><small>Skills, projects and portfolio</small><i>→</i></button>
+              <button data-career="fullstack"><span>‹/›</span><b>Full Stack Developer Roadmap</b><small>From basics to deployment</small><i>→</i></button>
+              <button data-prompt="Give me a BBA career guide"><span>💼</span><b>BBA Career Guide</b><small>Skills and career options</small><i>→</i></button>
+              <button data-career="agriculture"><span>🌿</span><b>Agricultural Technology</b><small>Modern farming and careers</small><i>→</i></button>
+            </div>
+          </section>
+
+          <section class="quick">
+            <h4>Quick Questions</h4>
+            <div>
+              <button data-prompt="What are the best courses after 12th?">Best courses after 12th?</button>
+              <button data-prompt="How do I build a portfolio?">How to build a portfolio?</button>
+              <button data-prompt="Suggest project ideas for BTech">Project ideas for BTech?</button>
+              <button data-prompt="How can I find internships?">Internship opportunities?</button>
+            </div>
+          </section>
+        </div>
+
+        <section id="chatView" class="chat-view" hidden>
+          <div class="chat-heading">
+            <div class="mini-logo">✦</div>
+            <div><h2>Chat with TINA</h2><p>Your learning companion</p></div>
+            <button data-screen="homeView">← Home</button>
+          </div>
+          <div id="chatMessages" class="messages" aria-live="polite">
+            <div class="message tina-message">
+              <b>TINA ✦</b>
+              <div class="message-content"><p>Hi! I'm here to help you learn. What would you like to explore?</p></div>
             </div>
           </div>
-          <div class="robot-body">
-            <span class="robot-star">✦</span>
-            <strong>TINA</strong>
-            <small>AI ASSISTANT</small>
+          <div id="typing" class="typing" hidden>TINA is thinking <span>•••</span></div>
+        </section>
+
+        <section id="roadmapsView" class="content-view" hidden>
+          <div class="chat-heading">
+            <div class="mini-logo">♧</div>
+            <div><h2>Career Roadmaps</h2><p>Choose a path and work through it one stage at a time.</p></div>
+            <button data-screen="homeView">← Home</button>
           </div>
-          <div class="robot-arm arm-left"></div>
-          <div class="robot-arm arm-right"></div>
-        </div>
+          <div id="roadmapStatus" class="status-note">Loading career roadmaps...</div>
+          <div id="roadmapCards" class="roadmap-cards"></div>
+          <div id="roadmapDetails" class="roadmap-details" hidden></div>
+        </section>
 
-        <div class="floating-note note-top">
-          <span class="note-icon">✧</span>
-          <span><strong>Keep learning</strong><small>One step at a time</small></span>
-        </div>
-
-        <div class="floating-note note-bottom">
-          <span class="status-dot"></span>
-          <span><strong>Ready to help</strong><small>Your ideas start here</small></span>
-        </div>
-      </div>
-    </section>
-
-    <section class="features-section" id="features">
-      <div class="section-heading">
-        <div>
-          <p class="section-kicker">BUILT FOR YOUR NEXT STEP</p>
-          <h2>Everything you need to <span class="gradient-text">grow.</span></h2>
-        </div>
-        <p class="section-description">From your first line of code to your next big idea.</p>
-      </div>
-
-      <div class="features">
-        <article class="feature-card purple-card">
-          <div class="feature-icon">◎</div>
-          <div class="card-number">01 / CAREER</div>
-          <h3>Career Roadmaps</h3>
-          <p>Discover the skills, learning paths, and steps for your dream career.</p>
-          <button type="button" class="card-link" data-prompt="Create a step-by-step career roadmap for me as a beginner">Explore careers <span>↗</span></button>
-        </article>
-
-        <article class="feature-card blue-card">
-          <div class="feature-icon">⌘</div>
-          <div class="card-number">02 / LEARNING</div>
-          <h3>Learn Concepts</h3>
-          <p>Understand programming and academic topics with simple explanations.</p>
-          <button type="button" class="card-link" data-prompt="Teach me an important beginner programming concept with examples">Start learning <span>↗</span></button>
-        </article>
-
-        <article class="feature-card green-card">
-          <div class="feature-icon">▱</div>
-          <div class="card-number">03 / OPPORTUNITIES</div>
-          <h3>Jobs & Internships</h3>
-          <p>Learn how to prepare for internships and build career-ready skills.</p>
-          <button type="button" class="card-link" data-prompt="Explain how a student can prepare for their first tech internship">Explore opportunities <span>↗</span></button>
-        </article>
-
-        <article class="feature-card orange-card">
-          <div class="feature-icon">⚡</div>
-          <div class="card-number">04 / BUILD</div>
-          <h3>Projects & Skills</h3>
-          <p>Turn what you learn into practical projects for your portfolio.</p>
-          <button type="button" class="card-link" data-prompt="Give me a practical beginner coding project with steps and code">Build a project <span>↗</span></button>
-        </article>
-      </div>
-    </section>
-
-    <section class="answer-section" id="answerSection" hidden>
-      <div class="answer-header">
-        <div class="answer-heading">
-          <span class="answer-sparkle">✦</span>
-          <div>
-            <p class="section-kicker">YOUR PERSONAL AI GUIDE</p>
-            <h2>TINA's response</h2>
+        <section id="trackerView" class="content-view" hidden>
+          <div class="chat-heading">
+            <div class="mini-logo">✓</div>
+            <div><h2>Skill Tracker</h2><p>Track tasks completed in your career roadmap.</p></div>
+            <button data-screen="homeView">← Home</button>
           </div>
-        </div>
-        <span class="answer-status"><span class="status-dot"></span> AI assistant</span>
-      </div>
+          <div id="trackerContent"><p>Loading your progress...</p></div>
+        </section>
 
-      <div id="loadingBox" class="loading-box" hidden>
-        <span class="loading-spinner"></span>
-        <span>TINA is thinking of the best way to explain...</span>
-      </div>
+        <section class="composer-section">
+          <div class="floating-tina">
+            <div id="thoughtBubble" class="thought-bubble" hidden>Let me think of the best answer! 💭</div>
+            <img src="/static/images/tina.png" alt="TINA is here to help" onerror="this.style.display='none'">
+            <div class="tiny-caption">Got a question?<br>I'm here! ♡</div>
+          </div>
+          <form id="chatForm" class="composer">
+            <textarea id="messageInput" rows="2" placeholder="Ask TINA anything..." aria-label="Message TINA" required></textarea>
+            <div class="composer-actions">
+              <button type="button" id="focusInputButton" title="Write a question">＋</button>
+              <button type="button" id="examplePromptButton" title="Insert a roadmap prompt">♧</button>
+              <span></span>
+              <button class="send" type="submit" title="Send message">➤</button>
+            </div>
+          </form>
+        </section>
+        <p class="disclaimer">TINA can make mistakes. Verify important information.</p>
+      </section>
 
-      <div id="response" class="response" aria-live="polite"></div>
+      <aside class="right-column">
+        <section class="panel journey">
+          <div class="panel-heading"><h3>Your Learning Journey</h3><button data-screen="trackerView">View All</button></div>
+          <div class="journey-summary"><span>🎯</span><div><b>Build Your Future</b><small>Learn · Grow · Succeed</small></div></div>
+          <div class="progress"><span id="journeyProgressBar"></span></div>
+          <small id="journeyPercent" class="percent">0%</small>
+          <button class="right-link" data-screen="roadmapsView"><span>♧</span><div><b>Career Roadmap</b><small>Plan your next step</small></div>›</button>
+          <button class="right-link" data-prompt="Teach me something new today"><span>📖</span><div><b>Learning Studio</b><small>Study at your pace</small></div>›</button>
+          <button class="right-link" data-prompt="Help me build a real-world project"><span>♧</span><div><b>Project Lab</b><small>Build real projects</small></div>›</button>
+          <button class="right-link" data-screen="trackerView"><span>◉</span><div><b>Skill Tracker</b><small>Track your progress</small></div>›</button>
+        </section>
 
-      <div class="answer-footer">
-        <span>✦ Keep exploring. Keep building.</span>
-        <button type="button" id="askAnother">Ask another question ↑</button>
-      </div>
-    </section>
+        <section class="panel popular">
+          <div class="panel-heading"><h3>Popular Roadmaps</h3><button data-screen="roadmapsView">View All</button></div>
+          <button class="roadmap" data-career="aiml"><span>🧠</span><div><b>AI/ML Engineer</b><small>Python · Maths · ML · Projects</small></div></button>
+          <button class="roadmap" data-career="fullstack"><span>💻</span><div><b>Full Stack Developer</b><small>Frontend · Backend · Database</small></div></button>
+          <button class="roadmap" data-career="agriculture"><span>🌱</span><div><b>Agricultural Technology</b><small>Sensors · Automation · Projects</small></div></button>
+          <button class="roadmap" data-career="cybersecurity"><span>🛡️</span><div><b>Cybersecurity</b><small>Systems · Security · Practice</small></div></button>
+        </section>
 
-    <section class="bottom-cta">
-      <span class="bottom-sparkle">✦</span>
-      <p class="section-kicker">YOUR JOURNEY STARTS HERE</p>
-      <h2>Curiosity can take you <span class="gradient-text">anywhere.</span></h2>
-      <p>Ask a question. Learn something new. Build something amazing.</p>
-      <a class="nav-cta bottom-button" href="#ask-tina">Start with TINA ↗</a>
-    </section>
+        <section class="quote"><span>△</span><div><b>Small steps<br>today, big dreams<br>tomorrow.</b><small>– TINA ♡</small></div></section>
+      </aside>
+    </div>
   </main>
+</div>
 
-  <footer class="footer">
-    <a class="brand footer-brand" href="#home">
-      <span class="brand-icon">✦</span>
-      <span>TINA<span class="brand-dot">.</span></span>
-    </a>
-    <p>© 2026 tina.edu.tech · Learn. Build. Grow.</p>
-    <a href="#home" class="back-top">Back to top ↑</a>
-  </footer>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script>
-    const form = document.getElementById("careerForm");
-    const input = document.getElementById("careerInput");
-    const responseBox = document.getElementById("response");
-    const answerSection = document.getElementById("answerSection");
-    const loadingBox = document.getElementById("loadingBox");
-    const askButton = document.getElementById("askButton");
-    const askAnother = document.getElementById("askAnother");
+<script>
+"use strict";
 
-    async function askTina(question) {
-      const message = question.trim();
-      if (!message) return;
+const $ = id => document.getElementById(id);
+let historyMessages = [];
+let busy = false;
+let careerData = {};
+let toastTimer = null;
 
-      answerSection.hidden = false;
-      loadingBox.hidden = false;
-      responseBox.replaceChildren();
-      responseBox.classList.remove("error-response");
-      askButton.disabled = true;
-      askButton.innerHTML = "Thinking <span>…</span>";
+function toast(message) {
+  $("toast").textContent = message;
+  $("toast").classList.add("visible");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("visible"), 2600);
+}
 
-      answerSection.scrollIntoView({ behavior: "smooth", block: "start" });
+async function api(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
 
-      try {
-        const result = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message })
-        });
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("The server returned an unreadable response.");
+  }
 
-        const data = await result.json();
+  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+  return data;
+}
 
-        if (!result.ok) {
-          throw new Error(data.reply || "The request could not be completed.");
-        }
+/* Safe inline Markdown formatting */
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
 
-        if (typeof data.reply !== "string" || !data.reply.trim()) {
-          throw new Error("TINA returned an empty response. Please try again.");
-        }
+function renderInline(value) {
+  let text = escapeHTML(value);
 
-        responseBox.innerHTML = DOMPurify.sanitize(
-          marked.parse(data.reply)
+  // Links: only allow safe web URLs.
+  text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+    (_, label, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+
+  text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
+  text = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  text = text.replace(/__(.+?)__/g, "<strong>$1</strong>");
+  text = text.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+  text = text.replace(/~~(.+?)~~/g, "<del>$1</del>");
+
+  return text;
+}
+
+/* Convert Markdown into HTML without allowing arbitrary HTML from the AI. */
+function renderMarkdown(markdown) {
+  let source = String(markdown ?? "")
+    .replace(/\r\n?/g, "\n")
+    // Some model responses escape Markdown markers unnecessarily.
+    .replace(/^(\s*)\\(#{1,6}\s|[-*+]\s|>\s|`{3,}|---+\s*$)/gm, "$1$2");
+
+  const lines = source.split("\n");
+  const output = [];
+  let paragraph = [];
+  let listType = null;
+  let inCode = false;
+  let codeLines = [];
+  let codeLanguage = "";
+
+  function flushParagraph() {
+    if (paragraph.length) {
+      output.push(`<p>${paragraph.map(renderInline).join("<br>")}</p>`);
+      paragraph = [];
+    }
+  }
+
+  function closeList() {
+    if (listType) {
+      output.push(`</${listType}>`);
+      listType = null;
+    }
+  }
+
+  function isTableRow(line) {
+    return /^\s*\|.*\|\s*$/.test(line);
+  }
+
+  function tableCells(line) {
+    return line.trim().replace(/^\|/, "").replace(/\|$/, "")
+      .split("|").map(cell => cell.trim());
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    if (inCode) {
+      if (/^\s*```/.test(line)) {
+        output.push(
+          `<pre><code${codeLanguage ? ` class="language-${escapeHTML(codeLanguage)}"` : ""}>${escapeHTML(codeLines.join("\n"))}</code></pre>`
         );
-      } catch (error) {
-        responseBox.classList.add("error-response");
-        responseBox.textContent =
-          "Sorry, buddy! TINA couldn't complete that request. Check that your Flask server is running and your API key is configured, then try again.";
-        console.error("TINA request failed:", error);
-      } finally {
-        loadingBox.hidden = true;
-        askButton.disabled = false;
-        askButton.innerHTML = "Ask TINA <span>↗</span>";
+        codeLines = [];
+        codeLanguage = "";
+        inCode = false;
+      } else {
+        codeLines.push(line);
       }
+      continue;
     }
 
-    form.addEventListener("submit", function(event) {
-      event.preventDefault();
-      askTina(input.value);
+    const fence = line.match(/^\s*```([\w+-]*)\s*$/);
+    if (fence) {
+      flushParagraph();
+      closeList();
+      inCode = true;
+      codeLanguage = fence[1] || "";
+      continue;
+    }
+
+    if (!line.trim()) {
+      flushParagraph();
+      closeList();
+      continue;
+    }
+
+    // Markdown tables: header row, separator row, then data rows.
+    if (isTableRow(line) && i + 1 < lines.length &&
+        /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i + 1])) {
+      flushParagraph();
+      closeList();
+
+      const headers = tableCells(line);
+      i += 2;
+      const rows = [];
+
+      while (i < lines.length && isTableRow(lines[i])) {
+        rows.push(tableCells(lines[i]));
+        i++;
+      }
+      i--;
+
+      output.push("<div class=\"markdown-table-wrap\"><table class=\"markdown-table\"><thead><tr>" +
+        headers.map(cell => `<th>${renderInline(cell)}</th>`).join("") +
+        "</tr></thead><tbody>" +
+        rows.map(row => "<tr>" + headers.map((_, index) =>
+          `<td>${renderInline(row[index] || "")}</td>`).join("") + "</tr>").join("") +
+        "</tbody></table></div>");
+      continue;
+    }
+
+    const heading = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
+    if (heading) {
+      flushParagraph();
+      closeList();
+      const level = heading[1].length;
+      output.push(`<h${level}>${renderInline(heading[2])}</h${level}>`);
+      continue;
+    }
+
+    if (/^\s{0,3}(---+|\*\*\*+|___+)\s*$/.test(line)) {
+      flushParagraph();
+      closeList();
+      output.push("<hr>");
+      continue;
+    }
+
+    const quote = line.match(/^\s*>\s?(.*)$/);
+    if (quote) {
+      flushParagraph();
+      closeList();
+      output.push(`<blockquote>${renderInline(quote[1])}</blockquote>`);
+      continue;
+    }
+
+    const unordered = line.match(/^\s*[-*+]\s+(.+)$/);
+    const ordered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+
+    if (unordered || ordered) {
+      flushParagraph();
+      const nextType = unordered ? "ul" : "ol";
+      if (listType !== nextType) {
+        closeList();
+        output.push(`<${nextType}>`);
+        listType = nextType;
+      }
+      output.push(`<li>${renderInline((unordered || ordered)[1])}</li>`);
+      continue;
+    }
+
+    closeList();
+    paragraph.push(line);
+  }
+
+  flushParagraph();
+  closeList();
+
+  if (inCode) {
+    output.push(`<pre><code>${escapeHTML(codeLines.join("\n"))}</code></pre>`);
+  }
+
+  return output.join("\n");
+}
+
+function addMessage(role, text) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "message " + (role === "user" ? "user-message" : "tina-message");
+
+  const label = document.createElement("b");
+  label.textContent = role === "user" ? "You" : "TINA ✦";
+
+  const content = document.createElement("div");
+  content.className = "message-content";
+
+  if (role === "user") {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = text;
+    content.appendChild(paragraph);
+  } else {
+    content.innerHTML = renderMarkdown(text);
+  }
+
+  wrapper.append(label, content);
+  $("chatMessages").appendChild(wrapper);
+  $("chatMessages").scrollTop = $("chatMessages").scrollHeight;
+}
+
+function showScreen(screenId) {
+  ["homeView", "chatView", "roadmapsView", "trackerView"].forEach(id => {
+    $(id).hidden = id !== screenId;
+  });
+
+  document.querySelectorAll(".nav-item[data-screen]").forEach(button => {
+    button.classList.toggle("active", button.dataset.screen === screenId);
+  });
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function newChat() {
+  if (busy) {
+    toast("Please wait for TINA to finish answering.");
+    return;
+  }
+  historyMessages = [];
+  $("chatMessages").replaceChildren();
+  addMessage("assistant", "Hi! I'm ready for a new conversation. What shall we learn today?");
+  $("messageInput").value = "";
+  showScreen("chatView");
+  $("messageInput").focus();
+}
+
+function setThinking(on) {
+  $("typing").hidden = !on;
+  $("thoughtBubble").hidden = !on;
+  document.querySelector(".floating-tina img")?.classList.toggle("thinking", on);
+}
+
+async function sendMessage(message) {
+  message = String(message || "").trim();
+  if (!message) return;
+
+  if (busy) {
+    toast("TINA is still answering. Please wait a moment.");
+    return;
+  }
+
+  busy = true;
+  $("messageInput").value = "";
+  showScreen("chatView");
+  addMessage("user", message);
+
+  const previousHistory = historyMessages.slice(-10);
+  historyMessages.push({ role: "user", content: message });
+  setThinking(true);
+
+  try {
+    const data = await api("/api/chat", {
+      method: "POST",
+      body: JSON.stringify({ message, history: previousHistory })
     });
 
-    document.querySelectorAll("[data-prompt]").forEach(function(button) {
-      button.addEventListener("click", function() {
-        const prompt = button.dataset.prompt;
-        input.value = prompt;
-        askTina(prompt);
+    const answer = data.reply || data.response || data.answer || data.message ||
+      "I couldn't find an answer. Please try again.";
+
+    addMessage("assistant", answer);
+    historyMessages.push({ role: "assistant", content: answer });
+  } catch (error) {
+    console.error("TINA chat error:", error);
+    addMessage("assistant", "I couldn't connect to TINA. Please check that your Flask server is running and your AI API is configured.");
+    toast("Could not connect to TINA.");
+  } finally {
+    setThinking(false);
+    busy = false;
+    $("messageInput").focus();
+  }
+}
+
+function ask(message) {
+  sendMessage(message);
+}
+
+async function loadRoadmaps() {
+  $("roadmapStatus").textContent = "Loading career roadmaps...";
+  $("roadmapCards").replaceChildren();
+
+  try {
+    careerData = await api("/api/careers");
+    const entries = Object.entries(careerData);
+
+    if (!entries.length) throw new Error("No roadmaps were returned.");
+
+    $("roadmapStatus").textContent = "Choose a career path to explore its stages and tasks.";
+
+    entries.forEach(([id, career]) => {
+      const card = document.createElement("article");
+      card.className = "roadmap-card";
+
+      const icon = document.createElement("div");
+      icon.className = "roadmap-card-icon";
+      icon.textContent = ({ aiml: "🧠", fullstack: "💻", software: "⚙️", cybersecurity: "🛡️", agriculture: "🌱" })[id] || "✦";
+
+      const title = document.createElement("h3");
+      title.textContent = career.title || id;
+
+      const description = document.createElement("p");
+      const stages = career.stages || [];
+      const taskCount = stages.reduce((sum, stage) => sum + (stage.tasks || []).length, 0);
+      description.textContent = `${stages.length} stages · ${taskCount} tasks`;
+
+      const button = document.createElement("button");
+      button.textContent = "Explore roadmap →";
+      button.addEventListener("click", () => openCareer(id));
+
+      card.append(icon, title, description, button);
+      $("roadmapCards").appendChild(card);
+    });
+  } catch (error) {
+    console.error("Roadmap loading error:", error);
+    $("roadmapStatus").textContent = "Could not load roadmaps. Check that the Flask server is running and /api/careers works.";
+    toast("Unable to load career roadmaps.");
+  }
+}
+
+async function openRoadmaps() {
+  showScreen("roadmapsView");
+  $("roadmapDetails").hidden = true;
+  if (!Object.keys(careerData).length) await loadRoadmaps();
+}
+
+function taskId(careerId, stageIndex, taskIndex) {
+  return `${careerId}-stage-${stageIndex}-task-${taskIndex}`;
+}
+
+async function openCareer(id) {
+  const career = careerData[id];
+  if (!career) {
+    toast("That roadmap could not be found.");
+    return;
+  }
+
+  const details = $("roadmapDetails");
+  details.hidden = false;
+  details.replaceChildren();
+
+  const heading = document.createElement("h2");
+  heading.textContent = career.title || id;
+
+  const intro = document.createElement("p");
+  intro.textContent = "Complete each task and tick its checkbox to track your progress.";
+  details.append(heading, intro);
+
+  let progress;
+  try {
+    progress = await api("/api/progress");
+  } catch (error) {
+    console.error(error);
+    details.appendChild(document.createTextNode("Could not load saved progress. Please try again."));
+    return;
+  }
+
+  const completed = new Set((progress.items || []).filter(item => item.completed).map(item => item.item_id));
+
+  (career.stages || []).forEach((stage, stageIndex) => {
+    const stageElement = document.createElement("section");
+    stageElement.className = "roadmap-stage";
+
+    const stageTitle = document.createElement("h3");
+    stageTitle.textContent = `Stage ${stageIndex + 1}: ${stage.title || "Learning stage"}`;
+    stageElement.appendChild(stageTitle);
+
+    (stage.tasks || []).forEach((task, taskIndex) => {
+      const idForTask = taskId(id, stageIndex, taskIndex);
+      const label = document.createElement("label");
+      label.className = "roadmap-task";
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = completed.has(idForTask);
+
+      const text = document.createElement("span");
+      text.textContent = task;
+
+      checkbox.addEventListener("change", async () => {
+        const newValue = checkbox.checked;
+        checkbox.disabled = true;
+
+        try {
+          await api(`/api/progress/${encodeURIComponent(idForTask)}`, {
+            method: "PUT",
+            body: JSON.stringify({ completed: newValue })
+          });
+          toast(newValue ? "Task marked complete!" : "Task marked incomplete.");
+          await refreshProgress();
+        } catch (error) {
+          console.error("Progress save error:", error);
+          checkbox.checked = !newValue;
+          toast("Could not save progress. Please try again.");
+        } finally {
+          checkbox.disabled = false;
+        }
       });
+
+      label.append(checkbox, text);
+      stageElement.appendChild(label);
     });
 
-    askAnother.addEventListener("click", function() {
-      input.focus();
-      document.getElementById("ask-tina").scrollIntoView({
-        behavior: "smooth",
-        block: "center"
+    details.appendChild(stageElement);
+  });
+
+  const back = document.createElement("button");
+  back.className = "secondary-button";
+  back.textContent = "← All career paths";
+  back.addEventListener("click", () => {
+    details.hidden = true;
+    $("roadmapCards").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  details.appendChild(back);
+  details.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function openTracker() {
+  showScreen("trackerView");
+  await refreshProgress();
+}
+
+async function refreshProgress() {
+  try {
+    const data = await api("/api/progress");
+    const percent = Math.max(0, Math.min(100, Number(data.percentage) || 0));
+
+    $("journeyProgressBar").style.width = `${percent}%`;
+    $("journeyPercent").textContent = `${percent}%`;
+
+    const container = $("trackerContent");
+    container.replaceChildren();
+
+    const summary = document.createElement("div");
+    summary.className = "tracker-summary";
+
+    const big = document.createElement("strong");
+    big.textContent = `${percent}%`;
+
+    const details = document.createElement("p");
+    details.textContent = `${data.completed || 0} of ${data.tracked || 0} tracked tasks completed`;
+
+    summary.append(big, details);
+
+    const progressBar = document.createElement("progress");
+    progressBar.max = 100;
+    progressBar.value = percent;
+    progressBar.setAttribute("aria-label", "Learning progress");
+
+    container.append(summary, progressBar);
+
+    if (!data.items || data.items.length === 0) {
+      const note = document.createElement("p");
+      note.className = "empty-note";
+      note.textContent = "No tasks tracked yet. Open Career Roadmaps, choose a path, and tick tasks as you complete them.";
+      container.appendChild(note);
+    } else {
+      const list = document.createElement("div");
+      list.className = "tracked-list";
+
+      data.items.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "tracked-item";
+
+        const status = document.createElement("span");
+        status.textContent = item.completed ? "✓" : "○";
+
+        const name = document.createElement("span");
+        name.textContent = item.item_id;
+
+        row.append(status, name);
+        list.appendChild(row);
       });
-    });
 
-    // Add the anchor target to the existing question form.
-    form.id = "ask-tina";
-  </script>
+      container.appendChild(list);
+    }
+  } catch (error) {
+    console.error("Progress loading error:", error);
+    $("trackerContent").textContent = "Unable to load progress. Check that the Flask server is running.";
+  }
+}
+
+document.addEventListener("click", event => {
+  const screenButton = event.target.closest("[data-screen]");
+  if (screenButton) {
+    const screen = screenButton.dataset.screen;
+    if (screen === "roadmapsView") openRoadmaps();
+    else if (screen === "trackerView") openTracker();
+    else showScreen(screen);
+    return;
+  }
+
+  const careerButton = event.target.closest("[data-career]");
+  if (careerButton) {
+    const careerId = careerButton.dataset.career;
+    openRoadmaps().then(() => openCareer(careerId));
+    return;
+  }
+
+  const promptButton = event.target.closest("[data-prompt]");
+  if (promptButton) ask(promptButton.dataset.prompt);
+});
+
+$("collapseButton").addEventListener("click", () => {
+  document.querySelector(".app").classList.toggle("sidebar-collapsed");
+});
+
+$("newChatButton").addEventListener("click", newChat);
+
+$("themeButton").addEventListener("click", () => {
+  document.body.classList.toggle("dark");
+  const dark = document.body.classList.contains("dark");
+  $("themeButton").textContent = dark ? "☀" : "☾";
+  $("themeButton").title = dark ? "Switch to light mode" : "Switch to dark mode";
+});
+
+$("notificationButton").addEventListener("click", () => toast("You're all caught up!"));
+
+$("focusInputButton").addEventListener("click", () => $("messageInput").focus());
+
+$("examplePromptButton").addEventListener("click", () => {
+  $("messageInput").value = "Give me a step-by-step learning roadmap";
+  $("messageInput").focus();
+});
+
+$("searchBox").addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    const query = $("searchBox").value.trim();
+    if (query) {
+      $("searchBox").value = "";
+      ask(query);
+    }
+  }
+});
+
+$("chatForm").addEventListener("submit", event => {
+  event.preventDefault();
+  sendMessage($("messageInput").value);
+});
+
+$("messageInput").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    $("chatForm").requestSubmit();
+  }
+});
+
+const hour = new Date().getHours();
+$("greetingTitle").textContent =
+  (hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening") + ", Student!";
+
+refreshProgress();
+loadRoadmaps();
+</script>
 </body>
 </html>
+
