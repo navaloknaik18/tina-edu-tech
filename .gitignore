@@ -2,3 +2,5 @@
 .venv/
 __pycache__/
 tina.env.txt
+
+tina.db
