@@ -1,15 +1,18 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#7954ee">
+  <meta name="description" content="TINA helps students explore careers, learn subjects, build skills and create projects.">
   <title>TINA | Intelligent Navigation Assistant</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+
 <div class="app">
+
+  <!-- SIDEBAR -->
   <aside class="sidebar">
     <div class="brand">
       <div class="brand-icon">✦</div>
@@ -17,7 +20,7 @@
         <h1>TINA</h1>
         <small>Your Intelligent Navigation Assistant</small>
       </div>
-      <button class="collapse" id="collapseButton" aria-label="Collapse sidebar">«</button>
+      <button class="collapse" id="collapseButton" type="button" aria-label="Collapse sidebar">«</button>
     </div>
 
     <nav aria-label="Main navigation">
@@ -49,6 +52,7 @@
     </div>
   </aside>
 
+  <!-- MAIN -->
   <main class="main">
     <header class="topbar">
       <div class="greeting">
@@ -58,13 +62,19 @@
           <small>Big dreams. Right guidance. Let's make it happen.</small>
         </div>
       </div>
-      <input id="searchBox" class="search" placeholder="⌕ Search or ask TINA..." aria-label="Search or ask TINA">
-      <button class="icon-btn" id="notificationButton" title="Notifications">♧</button>
-      <button class="icon-btn" id="themeButton" title="Toggle dark mode">☾</button>
+
+      <input id="searchBox" class="search"
+             placeholder="⌕ Search or ask TINA..."
+             aria-label="Search or ask TINA" maxlength="4000">
+
+      <button class="icon-btn" id="notificationButton" type="button" title="Notifications">♧</button>
+      <button class="icon-btn" id="themeButton" type="button" title="Toggle dark mode">☾</button>
     </header>
 
     <div class="dashboard">
       <section class="center-column">
+
+        <!-- HOME -->
         <div id="homeView">
           <section class="hero">
             <div class="hero-copy">
@@ -87,22 +97,26 @@
 
           <section class="feature-grid">
             <article class="feature lavender">
-              <div class="feature-icon">◉</div><h3>Explore Career Paths</h3>
+              <div class="feature-icon">◉</div>
+              <h3>Explore Career Paths</h3>
               <p>Get step-by-step roadmaps for technology, agriculture and more.</p>
               <button data-screen="roadmapsView">➜</button>
             </article>
             <article class="feature blue">
-              <div class="feature-icon">📘</div><h3>Learn with TINA</h3>
+              <div class="feature-icon">📘</div>
+              <h3>Learn with TINA</h3>
               <p>Easy explanations, examples, study notes and practice.</p>
               <button data-prompt="Teach me a topic from beginner to advanced level">➜</button>
             </article>
             <article class="feature pink">
-              <div class="feature-icon">‹/›</div><h3>Build Projects</h3>
+              <div class="feature-icon">‹/›</div>
+              <h3>Build Projects</h3>
               <p>Hands-on project ideas with practical implementation steps.</p>
               <button data-prompt="Suggest a beginner project with complete implementation steps">➜</button>
             </article>
             <article class="feature mint">
-              <div class="feature-icon">🌱</div><h3>Explore Courses</h3>
+              <div class="feature-icon">🌱</div>
+              <h3>Explore Courses</h3>
               <p>Discover learning paths across engineering and other fields.</p>
               <button data-prompt="Show me courses and career options after 12th">➜</button>
             </article>
@@ -129,21 +143,27 @@
           </section>
         </div>
 
+        <!-- CHAT -->
         <section id="chatView" class="chat-view" hidden>
           <div class="chat-heading">
             <div class="mini-logo">✦</div>
             <div><h2>Chat with TINA</h2><p>Your learning companion</p></div>
             <button data-screen="homeView">← Home</button>
           </div>
-          <div id="chatMessages" class="messages" aria-live="polite">
+
+          <div id="chatMessages" class="messages" aria-live="polite" aria-relevant="additions">
             <div class="message tina-message">
               <b>TINA ✦</b>
-              <div class="message-content"><p>Hi! I'm here to help you learn. What would you like to explore?</p></div>
+              <div class="message-content">
+                <p>Hi! I'm here to help you learn. What would you like to explore?</p>
+              </div>
             </div>
           </div>
+
           <div id="typing" class="typing" hidden>TINA is thinking <span>•••</span></div>
         </section>
 
+        <!-- ROADMAPS -->
         <section id="roadmapsView" class="content-view" hidden>
           <div class="chat-heading">
             <div class="mini-logo">♧</div>
@@ -155,6 +175,7 @@
           <div id="roadmapDetails" class="roadmap-details" hidden></div>
         </section>
 
+        <!-- TRACKER -->
         <section id="trackerView" class="content-view" hidden>
           <div class="chat-heading">
             <div class="mini-logo">✓</div>
@@ -164,15 +185,32 @@
           <div id="trackerContent"><p>Loading your progress...</p></div>
         </section>
 
+        <!-- COMPOSER -->
         <section class="composer-section">
           <div class="floating-tina">
             <div id="thoughtBubble" class="thought-bubble" hidden>Let me think of the best answer! 💭</div>
             <img src="/static/images/tina.png" alt="TINA is here to help" onerror="this.style.display='none'">
             <div class="tiny-caption">Got a question?<br>I'm here! ♡</div>
           </div>
+
           <form id="chatForm" class="composer">
-            <textarea id="messageInput" rows="2" placeholder="Ask TINA anything..." aria-label="Message TINA" required></textarea>
+            <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp" hidden>
+
+            <div id="imagePreview" class="image-preview" hidden>
+              <img id="imagePreviewImage" alt="Selected image preview">
+              <div class="image-preview-info">
+                <b id="imagePreviewName">Selected image</b>
+                <small>Ready to send to TINA</small>
+              </div>
+              <button type="button" id="removeImageButton" aria-label="Remove selected image" title="Remove image">×</button>
+            </div>
+
+            <textarea id="messageInput" rows="2"
+                      placeholder="Ask TINA anything..."
+                      aria-label="Message TINA" maxlength="4000"></textarea>
+
             <div class="composer-actions">
+              <button type="button" id="attachImageButton" title="Attach an image" aria-label="Attach an image">📎</button>
               <button type="button" id="focusInputButton" title="Write a question">＋</button>
               <button type="button" id="examplePromptButton" title="Insert a roadmap prompt">♧</button>
               <span></span>
@@ -180,15 +218,24 @@
             </div>
           </form>
         </section>
+
         <p class="disclaimer">TINA can make mistakes. Verify important information.</p>
       </section>
 
+      <!-- RIGHT COLUMN -->
       <aside class="right-column">
         <section class="panel journey">
-          <div class="panel-heading"><h3>Your Learning Journey</h3><button data-screen="trackerView">View All</button></div>
-          <div class="journey-summary"><span>🎯</span><div><b>Build Your Future</b><small>Learn · Grow · Succeed</small></div></div>
+          <div class="panel-heading">
+            <h3>Your Learning Journey</h3>
+            <button data-screen="trackerView">View All</button>
+          </div>
+          <div class="journey-summary">
+            <span>🎯</span>
+            <div><b>Build Your Future</b><small>Learn · Grow · Succeed</small></div>
+          </div>
           <div class="progress"><span id="journeyProgressBar"></span></div>
           <small id="journeyPercent" class="percent">0%</small>
+
           <button class="right-link" data-screen="roadmapsView"><span>♧</span><div><b>Career Roadmap</b><small>Plan your next step</small></div>›</button>
           <button class="right-link" data-prompt="Teach me something new today"><span>📖</span><div><b>Learning Studio</b><small>Study at your pace</small></div>›</button>
           <button class="right-link" data-prompt="Help me build a real-world project"><span>♧</span><div><b>Project Lab</b><small>Build real projects</small></div>›</button>
@@ -196,14 +243,20 @@
         </section>
 
         <section class="panel popular">
-          <div class="panel-heading"><h3>Popular Roadmaps</h3><button data-screen="roadmapsView">View All</button></div>
+          <div class="panel-heading">
+            <h3>Popular Roadmaps</h3>
+            <button data-screen="roadmapsView">View All</button>
+          </div>
           <button class="roadmap" data-career="aiml"><span>🧠</span><div><b>AI/ML Engineer</b><small>Python · Maths · ML · Projects</small></div></button>
           <button class="roadmap" data-career="fullstack"><span>💻</span><div><b>Full Stack Developer</b><small>Frontend · Backend · Database</small></div></button>
           <button class="roadmap" data-career="agriculture"><span>🌱</span><div><b>Agricultural Technology</b><small>Sensors · Automation · Projects</small></div></button>
           <button class="roadmap" data-career="cybersecurity"><span>🛡️</span><div><b>Cybersecurity</b><small>Systems · Security · Practice</small></div></button>
         </section>
 
-        <section class="quote"><span>△</span><div><b>Small steps<br>today, big dreams<br>tomorrow.</b><small>– TINA ♡</small></div></section>
+        <section class="quote">
+          <span>△</span>
+          <div><b>Small steps<br>today, big dreams<br>tomorrow.</b><small>– TINA ♡</small></div>
+        </section>
       </aside>
     </div>
   </main>
@@ -214,40 +267,75 @@
 <script>
 "use strict";
 
+/* =========================================================
+   TINA FRONTEND
+   Existing dashboard features + image upload
+========================================================= */
+
 const $ = id => document.getElementById(id);
+
 let historyMessages = [];
 let busy = false;
 let careerData = {};
 let toastTimer = null;
+let roadmapsLoading = null;
+
+let selectedImage = null;
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+/* -------------------- TOAST -------------------- */
 
 function toast(message) {
-  $("toast").textContent = message;
-  $("toast").classList.add("visible");
+  const element = $("toast");
+  if (!element) return;
+
+  element.textContent = message;
+  element.classList.add("visible");
+
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $("toast").classList.remove("visible"), 2600);
+  toastTimer = setTimeout(() => element.classList.remove("visible"), 3000);
 }
 
+/* -------------------- API HELPER -------------------- */
+
 async function api(url, options = {}) {
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers || {})
-    }
-  });
+  const headers = { ...(options.headers || {}) };
+  const isFormData = options.body instanceof FormData;
+
+  // Browser must set the multipart boundary for FormData.
+  if (options.body && !isFormData && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  let response;
+
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers
+    });
+  } catch (error) {
+    throw new Error("Could not connect to TINA's server. Check that Flask is running.");
+  }
 
   let data;
+
   try {
     data = await response.json();
   } catch {
     throw new Error("The server returned an unreadable response.");
   }
 
-  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+  if (!response.ok || data.success === false) {
+    throw new Error(data.error || `Request failed (${response.status}).`);
+  }
+
   return data;
 }
 
-/* Safe inline Markdown formatting */
+/* -------------------- HTML ESCAPING -------------------- */
+
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, char => ({
     "&": "&amp;",
@@ -258,58 +346,47 @@ function escapeHTML(value) {
   })[char]);
 }
 
+/* -------------------- INLINE MARKDOWN -------------------- */
+
 function renderInline(value) {
   let text = escapeHTML(value);
 
-  // Links: only allow safe web URLs.
-  text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-    (_, label, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+  text = text.replace(
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+    (_, label, url) =>
+      `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`
+  );
 
   text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
   text = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   text = text.replace(/__(.+?)__/g, "<strong>$1</strong>");
-  text = text.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
   text = text.replace(/~~(.+?)~~/g, "<del>$1</del>");
+  text = text.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
 
   return text;
 }
 
-/* Convert Markdown into HTML without allowing arbitrary HTML from the AI. */
-function renderMarkdown(markdown) {
-  let source = String(markdown ?? "")
-    .replace(/\r\n?/g, "\n")
-    // Some model responses escape Markdown markers unnecessarily.
-    .replace(/^(\s*)\\(#{1,6}\s|[-*+]\s|>\s|`{3,}|---+\s*$)/gm, "$1$2");
+/* -------------------- MARKDOWN RENDERER -------------------- */
 
-  const lines = source.split("\n");
+function renderMarkdown(markdown) {
+  const lines = String(markdown ?? "").replace(/\r\n?/g, "\n").split("\n");
   const output = [];
+
   let paragraph = [];
   let listType = null;
   let inCode = false;
   let codeLines = [];
-  let codeLanguage = "";
 
   function flushParagraph() {
-    if (paragraph.length) {
-      output.push(`<p>${paragraph.map(renderInline).join("<br>")}</p>`);
-      paragraph = [];
-    }
+    if (!paragraph.length) return;
+    output.push(`<p>${paragraph.map(renderInline).join("<br>")}</p>`);
+    paragraph = [];
   }
 
   function closeList() {
-    if (listType) {
-      output.push(`</${listType}>`);
-      listType = null;
-    }
-  }
-
-  function isTableRow(line) {
-    return /^\s*\|.*\|\s*$/.test(line);
-  }
-
-  function tableCells(line) {
-    return line.trim().replace(/^\|/, "").replace(/\|$/, "")
-      .split("|").map(cell => cell.trim());
+    if (!listType) return;
+    output.push(`</${listType}>`);
+    listType = null;
   }
 
   for (let i = 0; i < lines.length; i++) {
@@ -317,11 +394,8 @@ function renderMarkdown(markdown) {
 
     if (inCode) {
       if (/^\s*```/.test(line)) {
-        output.push(
-          `<pre><code${codeLanguage ? ` class="language-${escapeHTML(codeLanguage)}"` : ""}>${escapeHTML(codeLines.join("\n"))}</code></pre>`
-        );
+        output.push(`<pre><code>${escapeHTML(codeLines.join("\n"))}</code></pre>`);
         codeLines = [];
-        codeLanguage = "";
         inCode = false;
       } else {
         codeLines.push(line);
@@ -329,43 +403,16 @@ function renderMarkdown(markdown) {
       continue;
     }
 
-    const fence = line.match(/^\s*```([\w+-]*)\s*$/);
-    if (fence) {
+    if (/^\s*```/.test(line)) {
       flushParagraph();
       closeList();
       inCode = true;
-      codeLanguage = fence[1] || "";
       continue;
     }
 
     if (!line.trim()) {
       flushParagraph();
       closeList();
-      continue;
-    }
-
-    // Markdown tables: header row, separator row, then data rows.
-    if (isTableRow(line) && i + 1 < lines.length &&
-        /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i + 1])) {
-      flushParagraph();
-      closeList();
-
-      const headers = tableCells(line);
-      i += 2;
-      const rows = [];
-
-      while (i < lines.length && isTableRow(lines[i])) {
-        rows.push(tableCells(lines[i]));
-        i++;
-      }
-      i--;
-
-      output.push("<div class=\"markdown-table-wrap\"><table class=\"markdown-table\"><thead><tr>" +
-        headers.map(cell => `<th>${renderInline(cell)}</th>`).join("") +
-        "</tr></thead><tbody>" +
-        rows.map(row => "<tr>" + headers.map((_, index) =>
-          `<td>${renderInline(row[index] || "")}</td>`).join("") + "</tr>").join("") +
-        "</tbody></table></div>");
       continue;
     }
 
@@ -399,11 +446,13 @@ function renderMarkdown(markdown) {
     if (unordered || ordered) {
       flushParagraph();
       const nextType = unordered ? "ul" : "ol";
+
       if (listType !== nextType) {
         closeList();
         output.push(`<${nextType}>`);
         listType = nextType;
       }
+
       output.push(`<li>${renderInline((unordered || ordered)[1])}</li>`);
       continue;
     }
@@ -422,9 +471,17 @@ function renderMarkdown(markdown) {
   return output.join("\n");
 }
 
-function addMessage(role, text) {
+/* -------------------- CHAT MESSAGE RENDERING -------------------- */
+
+function addMessage(role, text, imageUrl = null) {
+  const messages = $("chatMessages");
+  if (!messages) return null;
+
   const wrapper = document.createElement("div");
-  wrapper.className = "message " + (role === "user" ? "user-message" : "tina-message");
+  wrapper.classList.add(
+    "message",
+    role === "user" ? "user-message" : "tina-message"
+  );
 
   const label = document.createElement("b");
   label.textContent = role === "user" ? "You" : "TINA ✦";
@@ -432,21 +489,47 @@ function addMessage(role, text) {
   const content = document.createElement("div");
   content.className = "message-content";
 
-  if (role === "user") {
-    const paragraph = document.createElement("p");
-    paragraph.textContent = text;
-    content.appendChild(paragraph);
-  } else {
-    content.innerHTML = renderMarkdown(text);
+  if (imageUrl && role === "user") {
+    const image = document.createElement("img");
+    image.src = imageUrl;
+    image.alt = "Image attached to the message";
+    image.className = "chat-uploaded-image";
+    image.loading = "lazy";
+    content.appendChild(image);
+  }
+
+  if (text) {
+    if (role === "user") {
+      const paragraph = document.createElement("p");
+      paragraph.textContent = String(text);
+      content.appendChild(paragraph);
+    } else {
+      content.innerHTML = renderMarkdown(String(text));
+    }
   }
 
   wrapper.append(label, content);
-  $("chatMessages").appendChild(wrapper);
-  $("chatMessages").scrollTop = $("chatMessages").scrollHeight;
+  messages.appendChild(wrapper);
+
+  requestAnimationFrame(() => {
+    messages.scrollTop = messages.scrollHeight;
+    wrapper.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+
+  return wrapper;
 }
 
+/* -------------------- SCREEN NAVIGATION -------------------- */
+
 function showScreen(screenId) {
-  ["homeView", "chatView", "roadmapsView", "trackerView"].forEach(id => {
+  const screens = ["homeView", "chatView", "roadmapsView", "trackerView"];
+
+  if (!screens.includes(screenId)) {
+    console.error("Unknown screen:", screenId);
+    return;
+  }
+
+  screens.forEach(id => {
     $(id).hidden = id !== screenId;
   });
 
@@ -457,127 +540,372 @@ function showScreen(screenId) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+/* -------------------- IMAGE SELECTION -------------------- */
+
+function clearSelectedImage() {
+  selectedImage = null;
+
+  $("imageInput").value = "";
+  $("imagePreviewImage").removeAttribute("src");
+  $("imagePreviewName").textContent = "Selected image";
+  $("imagePreview").hidden = true;
+}
+
+function selectImage(file) {
+  if (!file) return;
+
+  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    toast("Please select a JPG, PNG, or WEBP image.");
+    $("imageInput").value = "";
+    return;
+  }
+
+  if (file.size > MAX_IMAGE_SIZE) {
+    toast("Image is too large. Maximum size is 5 MB.");
+    $("imageInput").value = "";
+    return;
+  }
+
+  selectedImage = file;
+
+  const previewUrl = URL.createObjectURL(file);
+  $("imagePreviewImage").src = previewUrl;
+  $("imagePreviewName").textContent = file.name;
+  $("imagePreview").hidden = false;
+
+  showScreen("chatView");
+  $("messageInput").focus();
+  toast("Image attached. You can now ask TINA about it.");
+}
+
+/* -------------------- NEW CHAT -------------------- */
+
 function newChat() {
   if (busy) {
     toast("Please wait for TINA to finish answering.");
     return;
   }
+
   historyMessages = [];
   $("chatMessages").replaceChildren();
-  addMessage("assistant", "Hi! I'm ready for a new conversation. What shall we learn today?");
+
+  addMessage(
+    "assistant",
+    "Hi! I'm ready for a new conversation. What shall we learn today?"
+  );
+
   $("messageInput").value = "";
+  clearSelectedImage();
+
   showScreen("chatView");
   $("messageInput").focus();
 }
 
+/* -------------------- THINKING INDICATOR -------------------- */
+
 function setThinking(on) {
   $("typing").hidden = !on;
   $("thoughtBubble").hidden = !on;
-  document.querySelector(".floating-tina img")?.classList.toggle("thinking", on);
+
+  document.querySelector(".floating-tina img")
+    ?.classList.toggle("thinking", on);
+
+  $("chatForm").classList.toggle("is-busy", on);
 }
 
-async function sendMessage(message) {
-  message = String(message || "").trim();
-  if (!message) return;
+/* -------------------- ASK SHORTCUT -------------------- */
 
+function ask(prompt) {
   if (busy) {
-    toast("TINA is still answering. Please wait a moment.");
+    toast("Please wait for TINA to finish answering.");
     return;
   }
 
-  busy = true;
-  $("messageInput").value = "";
   showScreen("chatView");
-  addMessage("user", message);
+  sendMessage(prompt);
+}
+
+/* -------------------- SEND MESSAGE OR IMAGE -------------------- */
+
+async function sendMessage(message) {
+  const input = $("messageInput");
+  const question = String(message || "").trim();
+  const imageFile = selectedImage;
+
+  if (!question && !imageFile) {
+    toast("Type a message or attach an image first.");
+    input.focus();
+    return;
+  }
+
+  if (question.length > 4000) {
+    toast("Your message is too long.");
+    return;
+  }
+
+  if (busy) {
+    toast("TINA is still answering. Please wait.");
+    return;
+  }
+
+  const finalQuestion = question ||
+    "Please analyze this image and explain its important details.";
+
+  busy = true;
+  showScreen("chatView");
 
   const previousHistory = historyMessages.slice(-10);
-  historyMessages.push({ role: "user", content: message });
+  const previewUrl = imageFile ? URL.createObjectURL(imageFile) : null;
+
+  addMessage("user", finalQuestion, previewUrl);
+
+  input.value = "";
   setThinking(true);
 
   try {
-    const data = await api("/api/chat", {
-      method: "POST",
-      body: JSON.stringify({ message, history: previousHistory })
-    });
+    let data;
 
-    const answer = data.reply || data.response || data.answer || data.message ||
-      "I couldn't find an answer. Please try again.";
+    if (imageFile) {
+      const formData = new FormData();
+      formData.append("image", imageFile);
+      formData.append("question", finalQuestion);
+      formData.append("history", JSON.stringify(previousHistory));
+
+      data = await api("/api/solve-image", {
+        method: "POST",
+        body: formData
+      });
+    } else {
+      data = await api("/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          message: finalQuestion,
+          history: previousHistory
+        })
+      });
+    }
+
+    const answer = String(data.reply || "").trim();
+
+    if (!answer) {
+      throw new Error("TINA returned an empty response.");
+    }
 
     addMessage("assistant", answer);
-    historyMessages.push({ role: "assistant", content: answer });
+
+    historyMessages.push({
+      role: "user",
+      content: finalQuestion
+    });
+
+    historyMessages.push({
+      role: "assistant",
+      content: answer
+    });
+
+    // Only clear the selected image after a successful response.
+    if (imageFile && selectedImage === imageFile) {
+      clearSelectedImage();
+    }
+
   } catch (error) {
-    console.error("TINA chat error:", error);
-    addMessage("assistant", "I couldn't connect to TINA. Please check that your Flask server is running and your AI API is configured.");
-    toast("Could not connect to TINA.");
+    console.error("TINA request error:", error);
+
+    addMessage(
+      "assistant",
+      `I couldn't complete your request. ${error.message}`
+    );
+
+    toast("TINA could not complete the request. Your selected image is retained.");
   } finally {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+
     setThinking(false);
     busy = false;
-    $("messageInput").focus();
+    input.focus();
   }
 }
 
-function ask(message) {
-  sendMessage(message);
+/* -------------------- CAREER DATA -------------------- */
+
+function getCareerEntries() {
+  return Object.entries(careerData);
 }
+
+function countCareerTasks(career) {
+  let count = 0;
+
+  (career.steps || []).forEach(step => {
+    count += (step.topics || []).length;
+    if (step.project) count++;
+  });
+
+  return count;
+}
+
+/* -------------------- LOAD ROADMAPS -------------------- */
 
 async function loadRoadmaps() {
-  $("roadmapStatus").textContent = "Loading career roadmaps...";
-  $("roadmapCards").replaceChildren();
+  if (roadmapsLoading) return roadmapsLoading;
+
+  roadmapsLoading = (async () => {
+    $("roadmapStatus").textContent = "Loading career roadmaps...";
+    $("roadmapCards").replaceChildren();
+
+    try {
+      const data = await api("/api/careers");
+
+      if (!Array.isArray(data.careers)) {
+        throw new Error("The server returned an invalid career roadmap format.");
+      }
+
+      careerData = {};
+
+      data.careers.forEach(career => {
+        if (career && career.id) careerData[career.id] = career;
+      });
+
+      const entries = getCareerEntries();
+
+      if (!entries.length) {
+        throw new Error("No career roadmaps were returned by the server.");
+      }
+
+      $("roadmapStatus").textContent =
+        `${entries.length} career paths available. Choose one to explore.`;
+
+      entries.forEach(([id, career]) => {
+        const card = document.createElement("article");
+        card.className = "roadmap-card";
+
+        const icon = document.createElement("div");
+        icon.className = "roadmap-card-icon";
+        icon.textContent = ({
+          aiml: "🧠",
+          fullstack: "💻",
+          software: "⚙️",
+          cybersecurity: "🛡️",
+          agriculture: "🌱"
+        })[id] || "✦";
+
+        const title = document.createElement("h3");
+        title.textContent = career.title || id;
+
+        const description = document.createElement("p");
+        description.textContent =
+          `${career.steps?.length || 0} stages · ${countCareerTasks(career)} learning tasks`;
+
+        const duration = document.createElement("small");
+        duration.textContent = career.duration || "Flexible learning duration";
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Explore roadmap →";
+        button.addEventListener("click", () => openCareer(id));
+
+        card.append(icon, title, description, duration, button);
+        $("roadmapCards").appendChild(card);
+      });
+
+    } catch (error) {
+      console.error("Roadmap loading error:", error);
+      $("roadmapStatus").textContent = `Could not load roadmaps: ${error.message}`;
+      toast("Unable to load career roadmaps.");
+      throw error;
+    }
+  })();
 
   try {
-    careerData = await api("/api/careers");
-    const entries = Object.entries(careerData);
-
-    if (!entries.length) throw new Error("No roadmaps were returned.");
-
-    $("roadmapStatus").textContent = "Choose a career path to explore its stages and tasks.";
-
-    entries.forEach(([id, career]) => {
-      const card = document.createElement("article");
-      card.className = "roadmap-card";
-
-      const icon = document.createElement("div");
-      icon.className = "roadmap-card-icon";
-      icon.textContent = ({ aiml: "🧠", fullstack: "💻", software: "⚙️", cybersecurity: "🛡️", agriculture: "🌱" })[id] || "✦";
-
-      const title = document.createElement("h3");
-      title.textContent = career.title || id;
-
-      const description = document.createElement("p");
-      const stages = career.stages || [];
-      const taskCount = stages.reduce((sum, stage) => sum + (stage.tasks || []).length, 0);
-      description.textContent = `${stages.length} stages · ${taskCount} tasks`;
-
-      const button = document.createElement("button");
-      button.textContent = "Explore roadmap →";
-      button.addEventListener("click", () => openCareer(id));
-
-      card.append(icon, title, description, button);
-      $("roadmapCards").appendChild(card);
-    });
-  } catch (error) {
-    console.error("Roadmap loading error:", error);
-    $("roadmapStatus").textContent = "Could not load roadmaps. Check that the Flask server is running and /api/careers works.";
-    toast("Unable to load career roadmaps.");
+    await roadmapsLoading;
+  } finally {
+    roadmapsLoading = null;
   }
 }
+
+/* -------------------- ROADMAP NAVIGATION -------------------- */
 
 async function openRoadmaps() {
   showScreen("roadmapsView");
   $("roadmapDetails").hidden = true;
-  if (!Object.keys(careerData).length) await loadRoadmaps();
+
+  if (!Object.keys(careerData).length) {
+    try {
+      await loadRoadmaps();
+    } catch (error) {
+      console.error(error);
+    }
+  }
 }
 
-function taskId(careerId, stageIndex, taskIndex) {
-  return `${careerId}-stage-${stageIndex}-task-${taskIndex}`;
+/* -------------------- TASK IDENTIFIERS -------------------- */
+
+function taskId(careerId, stepIndex, topicIndex) {
+  return `${careerId}-step-${stepIndex}-topic-${topicIndex}`;
 }
+
+function projectId(careerId, stepIndex) {
+  return `${careerId}-step-${stepIndex}-project`;
+}
+
+/* -------------------- ROADMAP TASK CHECKBOX -------------------- */
+
+function createTaskElement({ id, text, completed }) {
+  const label = document.createElement("label");
+  label.className = "roadmap-task";
+
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.checked = completed;
+
+  const taskText = document.createElement("span");
+  taskText.textContent = text;
+
+  checkbox.addEventListener("change", async () => {
+    const newValue = checkbox.checked;
+    checkbox.disabled = true;
+
+    try {
+      await api(`/api/progress/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: JSON.stringify({ completed: newValue })
+      });
+
+      toast(newValue ? "Task marked complete!" : "Task marked incomplete.");
+      await refreshProgress();
+
+    } catch (error) {
+      console.error("Progress save error:", error);
+      checkbox.checked = !newValue;
+      toast(error.message || "Could not save progress.");
+    } finally {
+      checkbox.disabled = false;
+    }
+  });
+
+  label.append(checkbox, taskText);
+  return label;
+}
+
+/* -------------------- OPEN CAREER -------------------- */
 
 async function openCareer(id) {
+  if (!Object.keys(careerData).length) {
+    try {
+      await loadRoadmaps();
+    } catch {
+      toast("Career roadmaps are unavailable.");
+      return;
+    }
+  }
+
   const career = careerData[id];
+
   if (!career) {
     toast("That roadmap could not be found.");
     return;
   }
+
+  showScreen("roadmapsView");
 
   const details = $("roadmapDetails");
   details.hidden = false;
@@ -586,71 +914,98 @@ async function openCareer(id) {
   const heading = document.createElement("h2");
   heading.textContent = career.title || id;
 
-  const intro = document.createElement("p");
-  intro.textContent = "Complete each task and tick its checkbox to track your progress.";
-  details.append(heading, intro);
+  const description = document.createElement("p");
+  description.textContent = career.description || "Explore this career path step by step.";
 
-  let progress;
+  const information = document.createElement("p");
+  information.textContent =
+    `Level: ${career.level || "All levels"} · Duration: ${career.duration || "Flexible"}`;
+
+  details.append(heading, description, information);
+
+  let progressData;
+
   try {
-    progress = await api("/api/progress");
+    progressData = await api("/api/progress");
   } catch (error) {
     console.error(error);
     details.appendChild(document.createTextNode("Could not load saved progress. Please try again."));
     return;
   }
 
-  const completed = new Set((progress.items || []).filter(item => item.completed).map(item => item.item_id));
+  const completed = new Set(
+    (progressData.items || [])
+      .filter(item => item.completed)
+      .map(item => item.item_id)
+  );
 
-  (career.stages || []).forEach((stage, stageIndex) => {
+  (career.steps || []).forEach((step, stepIndex) => {
     const stageElement = document.createElement("section");
     stageElement.className = "roadmap-stage";
 
     const stageTitle = document.createElement("h3");
-    stageTitle.textContent = `Stage ${stageIndex + 1}: ${stage.title || "Learning stage"}`;
+    stageTitle.textContent = `Stage ${stepIndex + 1}: ${step.title || "Learning stage"}`;
     stageElement.appendChild(stageTitle);
 
-    (stage.tasks || []).forEach((task, taskIndex) => {
-      const idForTask = taskId(id, stageIndex, taskIndex);
-      const label = document.createElement("label");
-      label.className = "roadmap-task";
+    (step.topics || []).forEach((topic, topicIndex) => {
+      const idForTask = taskId(id, stepIndex, topicIndex);
 
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = completed.has(idForTask);
-
-      const text = document.createElement("span");
-      text.textContent = task;
-
-      checkbox.addEventListener("change", async () => {
-        const newValue = checkbox.checked;
-        checkbox.disabled = true;
-
-        try {
-          await api(`/api/progress/${encodeURIComponent(idForTask)}`, {
-            method: "PUT",
-            body: JSON.stringify({ completed: newValue })
-          });
-          toast(newValue ? "Task marked complete!" : "Task marked incomplete.");
-          await refreshProgress();
-        } catch (error) {
-          console.error("Progress save error:", error);
-          checkbox.checked = !newValue;
-          toast("Could not save progress. Please try again.");
-        } finally {
-          checkbox.disabled = false;
-        }
-      });
-
-      label.append(checkbox, text);
-      stageElement.appendChild(label);
+      stageElement.appendChild(createTaskElement({
+        id: idForTask,
+        text: topic,
+        completed: completed.has(idForTask)
+      }));
     });
+
+    if (step.project) {
+      const projectHeading = document.createElement("h4");
+      projectHeading.textContent = "Practical project";
+
+      const idForProject = projectId(id, stepIndex);
+
+      stageElement.append(
+        projectHeading,
+        createTaskElement({
+          id: idForProject,
+          text: step.project,
+          completed: completed.has(idForProject)
+        })
+      );
+    }
 
     details.appendChild(stageElement);
   });
 
+  if (Array.isArray(career.skills) && career.skills.length) {
+    const skillsHeading = document.createElement("h3");
+    skillsHeading.textContent = "Important skills";
+
+    const skillsList = document.createElement("p");
+    skillsList.textContent = career.skills.join(" · ");
+
+    details.append(skillsHeading, skillsList);
+  }
+
+  if (Array.isArray(career.roles) && career.roles.length) {
+    const rolesHeading = document.createElement("h3");
+    rolesHeading.textContent = "Possible job roles";
+
+    const rolesList = document.createElement("ul");
+
+    career.roles.forEach(role => {
+      const item = document.createElement("li");
+      item.textContent = role;
+      rolesList.appendChild(item);
+    });
+
+    details.append(rolesHeading, rolesList);
+  }
+
   const back = document.createElement("button");
   back.className = "secondary-button";
+  back.type = "button";
   back.textContent = "← All career paths";
+
   back.addEventListener("click", () => {
     details.hidden = true;
     $("roadmapCards").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -660,14 +1015,42 @@ async function openCareer(id) {
   details.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-async function openTracker() {
-  showScreen("trackerView");
-  await refreshProgress();
+/* -------------------- TASK CATALOG -------------------- */
+
+function buildTaskCatalog() {
+  const catalog = {};
+
+  Object.entries(careerData).forEach(([careerId, career]) => {
+    (career.steps || []).forEach((step, stepIndex) => {
+      (step.topics || []).forEach((topic, topicIndex) => {
+        const id = taskId(careerId, stepIndex, topicIndex);
+        catalog[id] = {
+          career: career.title,
+          stage: step.title,
+          task: topic
+        };
+      });
+
+      if (step.project) {
+        const id = projectId(careerId, stepIndex);
+        catalog[id] = {
+          career: career.title,
+          stage: step.title,
+          task: `Project: ${step.project}`
+        };
+      }
+    });
+  });
+
+  return catalog;
 }
+
+/* -------------------- PROGRESS TRACKER -------------------- */
 
 async function refreshProgress() {
   try {
     const data = await api("/api/progress");
+
     const percent = Math.max(0, Math.min(100, Number(data.percentage) || 0));
 
     $("journeyProgressBar").style.width = `${percent}%`;
@@ -682,10 +1065,11 @@ async function refreshProgress() {
     const big = document.createElement("strong");
     big.textContent = `${percent}%`;
 
-    const details = document.createElement("p");
-    details.textContent = `${data.completed || 0} of ${data.tracked || 0} tracked tasks completed`;
+    const summaryText = document.createElement("p");
+    summaryText.textContent =
+      `${data.completed || 0} of ${data.tracked || 0} tracked tasks completed`;
 
-    summary.append(big, details);
+    summary.append(big, summaryText);
 
     const progressBar = document.createElement("progress");
     progressBar.max = 100;
@@ -697,107 +1081,218 @@ async function refreshProgress() {
     if (!data.items || data.items.length === 0) {
       const note = document.createElement("p");
       note.className = "empty-note";
-      note.textContent = "No tasks tracked yet. Open Career Roadmaps, choose a path, and tick tasks as you complete them.";
+      note.textContent =
+        "No tasks tracked yet. Open Career Roadmaps, choose a path, and tick tasks as you complete them.";
       container.appendChild(note);
-    } else {
-      const list = document.createElement("div");
-      list.className = "tracked-list";
-
-      data.items.forEach(item => {
-        const row = document.createElement("div");
-        row.className = "tracked-item";
-
-        const status = document.createElement("span");
-        status.textContent = item.completed ? "✓" : "○";
-
-        const name = document.createElement("span");
-        name.textContent = item.item_id;
-
-        row.append(status, name);
-        list.appendChild(row);
-      });
-
-      container.appendChild(list);
+      return;
     }
+
+    const list = document.createElement("div");
+    list.className = "tracked-list";
+
+    const catalog = buildTaskCatalog();
+
+    data.items.forEach(item => {
+      const row = document.createElement("div");
+      row.className = "tracked-item";
+
+      const status = document.createElement("span");
+      status.textContent = item.completed ? "✓" : "○";
+
+      const name = document.createElement("span");
+      const information = catalog[item.item_id];
+
+      name.textContent = information
+        ? `${information.career} — ${information.task}`
+        : item.item_id;
+
+      row.append(status, name);
+      list.appendChild(row);
+    });
+
+    container.appendChild(list);
+
   } catch (error) {
     console.error("Progress loading error:", error);
-    $("trackerContent").textContent = "Unable to load progress. Check that the Flask server is running.";
+
+    $("trackerContent").textContent =
+      `Unable to load progress: ${error.message}`;
+
+    $("journeyProgressBar").style.width = "0%";
+    $("journeyPercent").textContent = "0%";
   }
 }
 
+/* -------------------- TRACKER NAVIGATION -------------------- */
+
+async function openTracker() {
+  showScreen("trackerView");
+  await refreshProgress();
+}
+
+/* -------------------- GREETING -------------------- */
+
+function setGreeting() {
+  const hour = new Date().getHours();
+
+  const greeting = hour < 12
+    ? "Good Morning"
+    : hour < 17
+      ? "Good Afternoon"
+      : "Good Evening";
+
+  $("greetingTitle").textContent = `${greeting}, Student!`;
+}
+
+/* -------------------- EVENT LISTENERS -------------------- */
+
+// Delegated navigation, roadmap and prompt buttons.
 document.addEventListener("click", event => {
   const screenButton = event.target.closest("[data-screen]");
+
   if (screenButton) {
     const screen = screenButton.dataset.screen;
-    if (screen === "roadmapsView") openRoadmaps();
-    else if (screen === "trackerView") openTracker();
-    else showScreen(screen);
+
+    if (screen === "roadmapsView") {
+      openRoadmaps();
+    } else if (screen === "trackerView") {
+      openTracker();
+    } else {
+      showScreen(screen);
+    }
+
     return;
   }
 
   const careerButton = event.target.closest("[data-career]");
+
   if (careerButton) {
-    const careerId = careerButton.dataset.career;
-    openRoadmaps().then(() => openCareer(careerId));
+    openCareer(careerButton.dataset.career);
     return;
   }
 
   const promptButton = event.target.closest("[data-prompt]");
-  if (promptButton) ask(promptButton.dataset.prompt);
+
+  if (promptButton) {
+    ask(promptButton.dataset.prompt);
+  }
 });
 
+// Sidebar collapse.
 $("collapseButton").addEventListener("click", () => {
   document.querySelector(".app").classList.toggle("sidebar-collapsed");
 });
 
+// New chat.
 $("newChatButton").addEventListener("click", newChat);
 
+// Dark mode.
 $("themeButton").addEventListener("click", () => {
   document.body.classList.toggle("dark");
+
   const dark = document.body.classList.contains("dark");
+
   $("themeButton").textContent = dark ? "☀" : "☾";
   $("themeButton").title = dark ? "Switch to light mode" : "Switch to dark mode";
 });
 
-$("notificationButton").addEventListener("click", () => toast("You're all caught up!"));
+// Notifications.
+$("notificationButton").addEventListener("click", () => {
+  toast("You're all caught up!");
+});
 
-$("focusInputButton").addEventListener("click", () => $("messageInput").focus());
+// Attach image.
+$("attachImageButton").addEventListener("click", () => {
+  if (busy) {
+    toast("Please wait for TINA to finish answering.");
+    return;
+  }
 
+  $("imageInput").click();
+});
+
+$("imageInput").addEventListener("change", event => {
+  const file = event.target.files?.[0];
+  if (file) selectImage(file);
+});
+
+// Remove selected image.
+$("removeImageButton").addEventListener("click", clearSelectedImage);
+
+// Focus composer.
+$("focusInputButton").addEventListener("click", () => {
+  $("messageInput").focus();
+});
+
+// Insert example prompt.
 $("examplePromptButton").addEventListener("click", () => {
   $("messageInput").value = "Give me a step-by-step learning roadmap";
   $("messageInput").focus();
 });
 
+// Search.
 $("searchBox").addEventListener("keydown", event => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    const query = $("searchBox").value.trim();
-    if (query) {
-      $("searchBox").value = "";
-      ask(query);
-    }
-  }
+  if (event.key !== "Enter") return;
+
+  event.preventDefault();
+
+  const query = $("searchBox").value.trim();
+  if (!query) return;
+
+  $("searchBox").value = "";
+  ask(query);
 });
 
+// Submit message or image.
 $("chatForm").addEventListener("submit", event => {
   event.preventDefault();
   sendMessage($("messageInput").value);
 });
 
+// Enter sends; Shift+Enter inserts a new line.
 $("messageInput").addEventListener("keydown", event => {
-  if (event.key === "Enter" && !event.shiftKey) {
+  if (
+    event.key === "Enter" &&
+    !event.shiftKey &&
+    !event.isComposing
+  ) {
     event.preventDefault();
     $("chatForm").requestSubmit();
   }
 });
 
-const hour = new Date().getHours();
-$("greetingTitle").textContent =
-  (hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening") + ", Student!";
+// Paste an image from clipboard, when the browser provides one.
+$("messageInput").addEventListener("paste", event => {
+  if (busy) return;
 
-refreshProgress();
-loadRoadmaps();
+  const items = Array.from(event.clipboardData?.items || []);
+  const imageItem = items.find(item =>
+    ALLOWED_IMAGE_TYPES.includes(item.type)
+  );
+
+  if (imageItem) {
+    const file = imageItem.getAsFile();
+    if (file) {
+      event.preventDefault();
+      selectImage(file);
+    }
+  }
+});
+
+/* -------------------- INITIALIZE -------------------- */
+
+async function initializeTINA() {
+  setGreeting();
+  showScreen("homeView");
+
+  await Promise.allSettled([
+    loadRoadmaps(),
+    refreshProgress()
+  ]);
+}
+
+initializeTINA();
+
 </script>
 </body>
 </html>
-

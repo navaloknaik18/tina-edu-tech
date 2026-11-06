@@ -1,4 +1,4 @@
-﻿/* =========================================
+﻿﻿﻿/* =========================================
    TINA — Intelligent Navigation Assistant
    Main dashboard stylesheet
 ========================================= */
@@ -2098,5 +2098,315 @@ body.dark .message-content .markdown-table td {
   .message-content .markdown-table th,
   .message-content .markdown-table td {
     padding: 7px 8px;
+  }
+}
+
+
+/* =========================================
+   TINA — DEFINITIVE PAGE GRID FIX
+========================================= */
+
+/* Main application: two separate columns */
+.app {
+    display: grid !important;
+    grid-template-columns: 246px minmax(0, 1fr) !important;
+    grid-template-areas: "sidebar main";
+    align-items: start;
+    width: 100%;
+    min-height: 100vh;
+    min-width: 0;
+}
+
+/* Explicitly assign the sidebar to column one */
+.app > .sidebar {
+    grid-area: sidebar;
+    position: sticky;
+    top: 0;
+    width: 246px;
+    min-width: 0;
+    height: 100vh;
+    align-self: start;
+    overflow-x: hidden;
+    z-index: 20;
+}
+
+/* Explicitly assign the website to column two */
+.app > .main {
+    grid-area: main;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+/* Dashboard: content and right panel */
+.main > .dashboard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 278px;
+    align-items: start;
+    gap: 22px;
+    width: 100%;
+    max-width: 1750px;
+    min-width: 0;
+    margin: 0 auto;
+    padding: 25px 28px 35px;
+}
+
+.dashboard > .center-column,
+.dashboard > .right-column {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.center-column > *,
+.right-column > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.composer-section,
+.composer,
+.composer textarea {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.composer textarea {
+    display: block;
+}
+
+/* TABLET */
+@media (max-width: 1200px) {
+    .main > .dashboard {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 22px;
+    }
+
+    .dashboard > .right-column {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+
+    .right-column > .quote {
+        grid-column: 1 / -1;
+    }
+}
+
+/* SMALL TABLET */
+@media (max-width: 850px) {
+    .app {
+        grid-template-columns: 76px minmax(0, 1fr) !important;
+    }
+
+    .app > .sidebar {
+        width: 76px;
+        padding-left: 10px;
+        padding-right: 10px;
+    }
+}
+
+/* MOBILE */
+@media (max-width: 560px) {
+    .app {
+        display: block !important;
+    }
+
+    .app > .sidebar {
+        position: relative;
+        width: 100%;
+        height: auto;
+        overflow: visible;
+    }
+
+    .app > .main {
+        width: 100%;
+    }
+
+    .main > .dashboard {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        padding: 15px 12px 25px;
+    }
+
+    .dashboard > .right-column {
+        display: flex;
+        flex-direction: column;
+    }
+}
+
+/* Prevent content from expanding its grid column */
+.app,
+.main,
+.dashboard,
+.center-column,
+.right-column,
+.chat-view,
+.content-view {
+    min-width: 0;
+}
+
+img {
+    max-width: 100%;
+}
+/* TINA — Sidebar collapse correction */
+
+@media (min-width: 851px) {
+  .app.sidebar-collapsed {
+    grid-template-columns: 76px minmax(0, 1fr) !important;
+  }
+
+  .app.sidebar-collapsed > .sidebar {
+    width: 76px;
+    min-width: 0;
+    overflow: hidden;
+  }
+}
+/* =========================================
+   TINA — USER MESSAGE VISIBILITY FIX
+========================================= */
+
+#chatMessages {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-behavior: smooth;
+}
+
+#chatMessages .message {
+    display: block;
+    position: relative;
+    flex-shrink: 0;
+    visibility: visible;
+    opacity: 1;
+    min-width: 0;
+    max-width: 88%;
+}
+
+#chatMessages .user-message {
+    align-self: flex-end;
+    background: #7954ee;
+    color: #ffffff;
+    border-radius: 14px 14px 4px 14px;
+}
+
+#chatMessages .user-message > b,
+#chatMessages .user-message .message-content,
+#chatMessages .user-message p {
+    color: #ffffff;
+}
+
+#chatMessages .tina-message {
+    align-self: flex-start;
+}
+
+@media (max-width: 560px) {
+    #chatMessages .message {
+        max-width: 96%;
+    }
+}
+/* =========================================
+   TINA IMAGE UPLOAD
+========================================= */
+
+.image-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--purple-light);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.image-preview[hidden] {
+  display: none !important;
+}
+
+.image-preview > img {
+  width: 58px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+
+.image-preview-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.image-preview-info b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.image-preview-info small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+#removeImageButton {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: var(--purple-light);
+  color: var(--purple-dark);
+  font-size: 21px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.chat-uploaded-image {
+  display: block;
+  max-width: min(260px, 100%);
+  max-height: 260px;
+  object-fit: contain;
+  border-radius: 12px;
+  margin: 8px 0;
+}
+
+.composer-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+body.dark .image-preview {
+  background: var(--surface);
+  border-color: rgba(160, 130, 255, 0.35);
+}
+
+body.dark #removeImageButton {
+  background: rgba(160, 130, 255, 0.2);
+  color: #d8ccff;
+}
+
+@media (max-width: 560px) {
+  .image-preview {
+    gap: 8px;
+  }
+
+  .image-preview > img {
+    width: 48px;
+    height: 48px;
+  }
+
+  .chat-uploaded-image {
+    max-width: 100%;
+    max-height: 220px;
   }
 }
