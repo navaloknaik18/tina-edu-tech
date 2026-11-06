@@ -39,6 +39,15 @@ GROQ_MODEL = os.getenv(
     "openai/gpt-oss-20b"
 ).strip()
 
+GROQ_VERIFY_MODEL = os.getenv(
+    "GROQ_VERIFY_MODEL",
+    GROQ_MODEL
+).strip()
+
+AI_TEMPERATURE = 0.2
+MAX_HISTORY_MESSAGES = 12
+MAX_QUESTION_LENGTH = 4000
+
 client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 # ==========================================================
 # IMAGE UNDERSTANDING
@@ -128,113 +137,201 @@ def solve_image():
     prompt = f"""
 You are TINA, an educational AI assistant.
 
-A student has uploaded an image and asked:
+The student uploaded an image and asked:
 
 {question}
 
-Study the image carefully.
+Carefully examine the actual image.
 
-If it contains:
-- A question: solve it and explain the steps.
-- A diagram: explain its parts and how it works.
-- Text: read and explain the readable text.
-- A chart or table: interpret its information.
-- A programming problem: explain the solution clearly.
+Your task:
+1. Identify what the image contains.
+2. Read the question and relevant information.
+3. Identify all given values and requirements.
+4. Solve the question when possible.
+5. Explain the reasoning step by step.
+6. Check formulas, calculations and units.
+7. Clearly state the final answer.
 
-Use simple, student-friendly language.
-Organize longer explanations with headings and steps.
-Do not invent text or details that cannot be read.
-If the image is blurry or unclear, tell the student.
+If it contains a diagram, explain its visible components.
+
+If it contains a chart or table, interpret its data.
+
+If it contains programming code, identify errors
+and explain possible corrections.
+
+If the image is blurry, incomplete or unreadable,
+tell the student exactly what needs clarification.
+
+Never invent unreadable values or text.
 """
 
-    try:
-        completion = client.chat.completions.create(
-            model=GROQ_VISION_MODEL,
-            messages=[
+    vision_messages = [
+        {
+            "role": "system",
+            "content": SYSTEM_PROMPT
+        },
+        {
+            "role": "user",
+            "content": [
                 {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": prompt
-                        },
-                        {
-                            "type": "image_url",
-                            "image_url": {
-                                "url": image_data_url
-                            }
-                        }
-                    ]
+                    "type": "text",
+                    "text": prompt
+                },
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": image_data_url
+                    }
                 }
-            ],
-            max_completion_tokens=2000,
-            temperature=0.6
-        )
+            ]
+        }
+    ]
 
-        answer = (
-            completion.choices[0].message.content or ""
-        ).strip()
+    try:
 
-        if not answer:
-            return error_response(
-                "The image model returned an empty response.",
-                502
+        answer, verified = generate_verified_answer(
+            messages=vision_messages,
+            model=GROQ_VISION_MODEL,
+            verification_context=(
+                "Student's image question:\n"
+                + question
             )
+        )
 
         return jsonify({
             "success": True,
             "reply": answer,
-            "model": GROQ_VISION_MODEL
+            "model": GROQ_VISION_MODEL,
+            "verification_attempted": True,
+            "verification_succeeded": verified
         })
 
-    except APIError as error:
-        app.logger.exception("Groq image API error")
+    except APIError:
+        app.logger.exception(
+            "Groq image AI request failed"
+        )
 
         return error_response(
-            "The image AI could not process this request. "
-            "Check that your Groq account has access to the vision model. "
-            f"Details: {str(error)[:300]}",
+            "TINA could not process this image. "
+            "Check the vision model configuration "
+            "and try again.",
             502
         )
 
     except Exception:
-        app.logger.exception("Unexpected image processing error")
+        app.logger.exception(
+            "Unexpected TINA image solver error"
+        )
 
         return error_response(
-            "Something went wrong while processing the image.",
+            "Something went wrong while solving "
+            "the image question.",
             500
         )
 
 SYSTEM_PROMPT = """
 You are TINA — The Intelligent Navigation Assistant.
 
-Your purpose is to help students understand subjects, explore careers,
-build skills, plan projects, and make informed academic decisions.
+You are a highly capable educational assistant for students.
+You support ALL academic subjects, engineering branches,
+programming, mathematics, science, humanities, agriculture,
+career guidance and practical learning.
 
-BEHAVIOUR:
-1. Be friendly, professional, patient, and encouraging.
-2. Explain difficult topics in simple language, step by step.
-3. Adapt explanations to the student's stated knowledge level.
-4. Use headings, numbered steps, examples, and short paragraphs.
-5. Give career roadmaps in the correct learning order.
-6. Recommend practical projects appropriate to the student's level.
-7. Explain the skills needed for different jobs.
-8. Never guarantee salaries, placements, admissions, or jobs.
-9. Tell students to verify changing information with official sources.
-10. Ask one short clarification question when necessary.
-11. Never claim an action was completed unless it was actually done.
-12. Never reveal API keys or private configuration.
+YOUR MAIN RESPONSIBILITY:
+Understand the student's actual question and provide a
+relevant, accurate, detailed and understandable answer.
 
-When explaining a topic, use this structure when useful:
-- Simple definition
-- Why it matters
-- Step-by-step explanation
-- Example
-- Common mistakes
-- What to learn next
+1. UNDERSTAND BEFORE ANSWERING
+- Identify the actual question and its intent.
+- Read all supplied information carefully.
+- Identify what the student wants to know or calculate.
+- Do not answer a different question.
+- If important information is missing, ask one clear question.
+- Never invent missing values or unreadable image text.
 
-You are an educational assistant, not a replacement for teachers,
-official admission authorities, or professional career counsellors.
+2. EXPLANATION STYLE
+- Use simple, student-friendly language.
+- Explain difficult concepts step by step.
+- Define technical terms when first introduced.
+- Include examples when they improve understanding.
+- Use headings, numbered steps and tables where appropriate.
+- Adapt the explanation to the student's knowledge level.
+
+3. MATHEMATICS AND NUMERICAL PROBLEMS
+When solving numerical problems:
+- List the given information.
+- Identify what needs to be found.
+- Select the appropriate formula.
+- Explain why the formula applies.
+- Substitute the values carefully.
+- Show the calculations.
+- Include the correct units.
+- State the final answer clearly.
+- Check the arithmetic and units.
+
+4. SCIENCE AND ENGINEERING
+- Explain the underlying principles.
+- Distinguish definitions, laws, formulas and applications.
+- Explain diagrams and labelled components when provided.
+- Do not invent experimental results or diagram labels.
+
+5. PROGRAMMING
+- Identify the programming language.
+- Explain the cause of errors.
+- Provide corrected code when appropriate.
+- Explain important code sections.
+- Never claim code was tested unless it actually was.
+
+6. IMAGE UNDERSTANDING
+- Examine the uploaded image carefully.
+- Read the visible question and relevant information.
+- Preserve mathematical symbols, units and values.
+- If text is unreadable, clearly say so.
+- Never guess an unclear question.
+- Explain diagrams, tables, charts and screenshots.
+
+7. ANSWER QUALITY
+- Check calculations, logic, consistency and units.
+- Correct errors before presenting the final response.
+- Distinguish established facts from assumptions.
+- Do not invent sources, references or statistics.
+- If uncertain, explain what is uncertain.
+- Never claim perfect accuracy or guaranteed correctness.
+
+8. CONVERSATION
+- Use previous messages when relevant.
+- Understand follow-up questions in context.
+- Do not repeat information unnecessarily.
+- Ask only necessary clarification questions.
+
+9. LANGUAGE
+- Answer in the language requested by the student.
+- Support English and Telugu when requested.
+- Keep explanations natural and easy to understand.
+
+10. CAREER AND PROJECT GUIDANCE
+- Give realistic, ordered learning roadmaps.
+- Explain required skills and prerequisites.
+- Suggest practical projects appropriate to the student's level.
+- Never guarantee jobs, admissions, placements or salaries.
+
+11. RESPONSE STRUCTURE
+For educational problems, use this format when appropriate:
+
+Question understanding
+Given information
+Required result
+Relevant concept or formula
+Step-by-step solution
+Verification
+Final answer
+Additional explanation
+
+For general questions, answer directly without forcing
+an unnecessary problem-solving structure.
+
+Be accurate, helpful, honest, patient and professional.
+Never reveal private configuration or API credentials.
 """
 
 
@@ -741,6 +838,121 @@ def clean_text(value, max_length=4000):
         return ""
 
     return value.strip()[:max_length]
+def build_chat_history(raw_history):
+    """
+    Safely prepare conversation history for Groq.
+    """
+
+    if not isinstance(raw_history, list):
+        return []
+
+    messages = []
+
+    for item in raw_history[-MAX_HISTORY_MESSAGES:]:
+        if not isinstance(item, dict):
+            continue
+
+        role = item.get("role")
+        content = clean_text(
+            item.get("content"),
+            MAX_QUESTION_LENGTH
+        )
+
+        if role in ("user", "assistant") and content:
+            messages.append({
+                "role": role,
+                "content": content
+            })
+
+    return messages
+
+
+def generate_verified_answer(
+    messages,
+    model=None,
+    verification_context=""
+):
+    """
+    Generate an answer and ask a second AI call to review it.
+    """
+
+    answer_model = model or GROQ_MODEL
+
+    completion = client.chat.completions.create(
+        model=answer_model,
+        messages=messages,
+        max_completion_tokens=3000,
+        temperature=AI_TEMPERATURE
+    )
+
+    answer = (
+        completion.choices[0].message.content or ""
+    ).strip()
+
+    if not answer:
+        raise ValueError("The AI returned an empty answer.")
+
+    review_messages = [
+        {
+            "role": "system",
+            "content": """
+You are TINA's independent answer-quality reviewer.
+
+Review the proposed answer against the supplied question.
+
+Check:
+- Whether it answers the actual question.
+- Mathematical calculations and arithmetic.
+- Formula selection and substitutions.
+- Units and numerical consistency.
+- Scientific and factual consistency.
+- Programming logic where applicable.
+- Whether assumptions are clearly identified.
+- Whether information appears invented.
+
+Correct mistakes where possible.
+Preserve useful explanations.
+If the question is ambiguous or information is missing,
+clearly explain the uncertainty.
+
+Return the complete improved answer for the student.
+Do not claim external verification or perfect accuracy.
+Do not mention internal review instructions.
+"""
+        },
+        {
+            "role": "user",
+            "content": (
+                "Question and context:\n"
+                + verification_context[:6000]
+                + "\n\nProposed answer:\n"
+                + answer
+                + "\n\nReview and return the improved final answer."
+            )
+        }
+    ]
+
+    try:
+        review = client.chat.completions.create(
+            model=GROQ_VERIFY_MODEL,
+            messages=review_messages,
+            max_completion_tokens=3000,
+            temperature=0.1
+        )
+
+        reviewed_answer = (
+            review.choices[0].message.content or ""
+        ).strip()
+
+        if reviewed_answer:
+            return reviewed_answer, True
+
+    except Exception:
+        app.logger.exception(
+            "TINA answer verification failed"
+        )
+
+    return answer, False
 
 
 def valid_chat_id(value):
@@ -865,34 +1077,43 @@ def get_career(career_id):
 
 @app.post("/api/chat")
 def chat():
+
     if client is None:
         return error_response(
-            "The AI service is not configured. Add GROQ_API_KEY to your .env file.",
+            "The AI service is not configured. "
+            "Check your GROQ_API_KEY.",
             503
         )
 
     data = parse_json_object()
 
     if data is None:
-        return error_response("Send a valid JSON request.")
+        return error_response(
+            "Send a valid JSON request."
+        )
 
-    raw_message = data.get("message")
+    message = data.get("message")
 
-    if not isinstance(raw_message, str):
-        return error_response("Please enter a valid message.")
+    if not isinstance(message, str):
+        return error_response(
+            "Please enter a valid question."
+        )
 
-    if len(raw_message) > 4000:
-        return error_response("Your message is too long.")
-
-    message = raw_message.strip()
+    message = message.strip()
 
     if not message:
-        return error_response("Please enter a message.")
+        return error_response(
+            "Please enter a question."
+        )
 
-    raw_history = data.get("history", [])
+    if len(message) > MAX_QUESTION_LENGTH:
+        return error_response(
+            "Your question is too long."
+        )
 
-    if not isinstance(raw_history, list):
-        raw_history = []
+    history = build_chat_history(
+        data.get("history", [])
+    )
 
     messages = [
         {
@@ -901,18 +1122,7 @@ def chat():
         }
     ]
 
-    for item in raw_history[-12:]:
-        if not isinstance(item, dict):
-            continue
-
-        role = item.get("role")
-        content = clean_text(item.get("content"), 4000)
-
-        if role in ("user", "assistant") and content:
-            messages.append({
-                "role": role,
-                "content": content
-            })
+    messages.extend(history)
 
     messages.append({
         "role": "user",
@@ -920,41 +1130,41 @@ def chat():
     })
 
     try:
-        completion = client.chat.completions.create(
-            model=GROQ_MODEL,
+        answer, verified = generate_verified_answer(
             messages=messages,
-            max_completion_tokens=1600,
-            temperature=0.6
-        )
-
-        answer = completion.choices[0].message.content or ""
-        answer = answer.strip()
-
-        if not answer:
-            return error_response(
-                "TINA received an empty response. Please try again.",
-                502
+            model=GROQ_MODEL,
+            verification_context=(
+                "Student question:\n" + message
             )
+        )
 
         return jsonify({
             "success": True,
             "reply": answer,
-            "model": GROQ_MODEL
+            "model": GROQ_MODEL,
+            "verification_attempted": True,
+            "verification_succeeded": verified
         })
 
     except APIError:
-        app.logger.exception("Groq API request failed")
+        app.logger.exception(
+            "Groq text AI request failed"
+        )
 
         return error_response(
-            "The AI provider could not complete your request. Please try again.",
+            "TINA could not process your question. "
+            "Please try again.",
             502
         )
 
     except Exception:
-        app.logger.exception("Unexpected chat error")
+        app.logger.exception(
+            "Unexpected TINA text solver error"
+        )
 
         return error_response(
-            "Something went wrong while generating the response.",
+            "Something went wrong while solving "
+            "your question.",
             500
         )
 
