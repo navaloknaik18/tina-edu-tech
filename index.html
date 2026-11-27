@@ -8,12 +8,14 @@
   <title>TINA | Intelligent Navigation Assistant</title>
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class = "dark">
+
+<div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
 
 <div class="app">
 
   <!-- SIDEBAR -->
-  <aside class="sidebar">
+  <aside class="sidebar" id="appSidebar">
     <div class="brand">
       <div class="brand-icon">✦</div>
       <div class="brand-copy">
@@ -33,6 +35,13 @@
       <button class="nav-item" data-prompt="Recommend free learning resources">📁 <span>Resources</span></button>
     </nav>
 
+    <div class="recent saved-chats-section">
+      <p class="nav-label">SAVED CHATS</p>
+      <div id="savedChatsList" class="saved-chats-list">
+        <small class="saved-chats-empty">No saved chats yet</small>
+      </div>
+    </div>
+
     <div class="recent">
       <p class="nav-label">QUICK CHATS</p>
       <button data-prompt="Give me an AI/ML Engineer roadmap">▣ AI/ML Engineer Roadmap</button>
@@ -43,11 +52,18 @@
     </div>
 
     <div class="sidebar-bottom">
-      <button class="nav-item" data-prompt="Help me configure my learning preferences">⚙ <span>Settings</span></button>
+      <button class="nav-item" id="settingsButton" type="button">⚙ <span>Settings</span></button>
       <button class="nav-item" data-prompt="How can I use TINA?">❔ <span>Help &amp; Support</span></button>
-      <div class="profile">
-        <div class="avatar">👤</div>
-        <div><b>Student</b><small>Local learning profile</small></div>
+      <div class="profile" id="profileCard">
+        <div class="avatar" id="profileAvatar">👤</div>
+        <div class="profile-meta">
+          <b id="profileName">Student</b>
+          <small id="profileStatus">Local profile</small>
+        </div>
+      </div>
+      <div class="auth-actions" id="authActions">
+        <a class="auth-btn google-btn" id="googleSignInBtn" href="/auth/google/login">Sign in with Google</a>
+        <button class="auth-btn logout-btn" id="logoutBtn" type="button" hidden>Sign out</button>
       </div>
     </div>
   </aside>
@@ -55,6 +71,7 @@
   <!-- MAIN -->
   <main class="main">
     <header class="topbar">
+      <button class="icon-btn mobile-menu-btn" id="mobileMenuButton" type="button" aria-label="Open navigation menu" title="Menu">☰</button>
       <div class="greeting">
         <span class="sun">☀️</span>
         <div>
@@ -262,6 +279,64 @@
   </main>
 </div>
 
+<div id="settingsModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="settingsModalTitle">Account &amp; Learning Settings</h2>
+      <button type="button" class="modal-close" id="closeSettingsBtn" aria-label="Close settings">×</button>
+    </div>
+    <form id="settingsForm" class="modal-body">
+      <div class="form-grid">
+        <label class="form-field">
+          <span>Display Name</span>
+          <input type="text" id="settingName" maxlength="80" placeholder="Student">
+        </label>
+        <label class="form-field">
+          <span>Theme</span>
+          <select id="settingTheme">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+            <option value="system">System</option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span>Education Level</span>
+          <select id="settingEducation">
+            <option value="">Select level...</option>
+            <option value="School">School (8th–10th)</option>
+            <option value="Intermediate">Intermediate (11th–12th)</option>
+            <option value="B.Tech / Undergraduate">B.Tech / Undergraduate</option>
+            <option value="Postgraduate">Postgraduate</option>
+            <option value="Self-Learner">Self-Learner</option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span>Branch / Stream</span>
+          <input type="text" id="settingBranch" maxlength="80" placeholder="e.g. CSE, AI/ML, ECE, Agriculture, BBA">
+        </label>
+        <label class="form-field">
+          <span>Preferred Language</span>
+          <select id="settingLanguage">
+            <option value="English">English</option>
+            <option value="Telugu">Telugu</option>
+            <option value="Hindi">Hindi</option>
+          </select>
+        </label>
+      </div>
+      <label class="form-field">
+        <span>Learning Goals</span>
+        <textarea id="settingGoals" rows="2" maxlength="500" placeholder="e.g. Master Python, prepare for placements, build AI projects"></textarea>
+      </label>
+
+      <div class="modal-actions">
+        <button type="submit" class="primary-btn">Save Settings</button>
+        <a href="/api/auth/export" class="secondary-button" download="tina-user-data.json">Export My Data</a>
+        <button type="button" id="deleteAccountBtn" class="danger-btn">Delete Account / Clear Data</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -275,12 +350,18 @@
 const $ = id => document.getElementById(id);
 
 let historyMessages = [];
+let currentChatId = null;
+let csrfToken = "";
+let currentUser = null;
+let themePreference = localStorage.getItem("tina-theme") || "dark";
 let busy = false;
 let careerData = {};
 let toastTimer = null;
 let roadmapsLoading = null;
 
 let selectedImage = null;
+let selectedPreviewUrl = null;
+const chatObjectUrls = [];
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -300,12 +381,26 @@ function toast(message) {
 /* -------------------- API HELPER -------------------- */
 
 async function api(url, options = {}) {
+  const method = String(options.method || "GET").toUpperCase();
   const headers = { ...(options.headers || {}) };
   const isFormData = options.body instanceof FormData;
 
   // Browser must set the multipart boundary for FormData.
   if (options.body && !isFormData && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
+  }
+
+  if (method !== "GET" && method !== "HEAD" && !headers["X-CSRF-Token"]) {
+    if (!csrfToken) {
+      try {
+        const authRes = await fetch("/api/auth/me");
+        const authData = await authRes.json();
+        if (authData?.csrf_token) csrfToken = authData.csrf_token;
+      } catch {
+        // Ignore; main fetch below will report connectivity error
+      }
+    }
+    if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
   }
 
   let response;
@@ -389,6 +484,19 @@ function renderMarkdown(markdown) {
     listType = null;
   }
 
+  function splitTableRow(rowLine) {
+    return rowLine
+      .trim()
+      .replace(/^\|/, "")
+      .replace(/\|$/, "")
+      .split("|")
+      .map(cell => cell.trim());
+  }
+
+  function isTableSeparator(rowLine) {
+    return /^\s*\|?(\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$/.test(rowLine);
+  }
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
@@ -413,6 +521,31 @@ function renderMarkdown(markdown) {
     if (!line.trim()) {
       flushParagraph();
       closeList();
+      continue;
+    }
+
+    // Markdown table support
+    if (
+      line.includes("|") &&
+      i + 1 < lines.length &&
+      isTableSeparator(lines[i + 1])
+    ) {
+      flushParagraph();
+      closeList();
+      const headers = splitTableRow(line);
+      i += 2; // Skip header and separator
+      const rows = [];
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+        rows.push(splitTableRow(lines[i]));
+        i++;
+      }
+      i--; // Step back for outer loop increment
+
+      const thead = `<thead><tr>${headers.map(h => `<th>${renderInline(h)}</th>`).join("")}</tr></thead>`;
+      const tbody = rows.length
+        ? `<tbody>${rows.map(r => `<tr>${headers.map((_, idx) => `<td>${renderInline(r[idx] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody>`
+        : "";
+      output.push(`<div class="markdown-table-wrap"><table class="markdown-table">${thead}${tbody}</table></div>`);
       continue;
     }
 
@@ -545,6 +678,11 @@ function showScreen(screenId) {
 function clearSelectedImage() {
   selectedImage = null;
 
+  if (selectedPreviewUrl) {
+    URL.revokeObjectURL(selectedPreviewUrl);
+    selectedPreviewUrl = null;
+  }
+
   $("imageInput").value = "";
   $("imagePreviewImage").removeAttribute("src");
   $("imagePreviewName").textContent = "Selected image";
@@ -566,16 +704,25 @@ function selectImage(file) {
     return;
   }
 
-  selectedImage = file;
+  if (selectedPreviewUrl) {
+    URL.revokeObjectURL(selectedPreviewUrl);
+  }
 
-  const previewUrl = URL.createObjectURL(file);
-  $("imagePreviewImage").src = previewUrl;
+  selectedImage = file;
+  selectedPreviewUrl = URL.createObjectURL(file);
+  $("imagePreviewImage").src = selectedPreviewUrl;
   $("imagePreviewName").textContent = file.name;
   $("imagePreview").hidden = false;
 
   showScreen("chatView");
   $("messageInput").focus();
   toast("Image attached. You can now ask TINA about it.");
+}
+
+function revokeChatObjectUrls() {
+  while (chatObjectUrls.length) {
+    URL.revokeObjectURL(chatObjectUrls.pop());
+  }
 }
 
 /* -------------------- NEW CHAT -------------------- */
@@ -586,7 +733,9 @@ function newChat() {
     return;
   }
 
+  currentChatId = null;
   historyMessages = [];
+  revokeChatObjectUrls();
   $("chatMessages").replaceChildren();
 
   addMessage(
@@ -599,6 +748,127 @@ function newChat() {
 
   showScreen("chatView");
   $("messageInput").focus();
+}
+
+/* -------------------- SAVED CHATS -------------------- */
+
+async function loadSavedChats() {
+  const container = $("savedChatsList");
+  if (!container) return;
+
+  try {
+    const data = await api("/api/chats");
+    const chats = Array.isArray(data.chats) ? data.chats : [];
+    container.replaceChildren();
+
+    if (!chats.length) {
+      const empty = document.createElement("small");
+      empty.className = "saved-chats-empty";
+      empty.textContent = "No saved chats yet";
+      container.appendChild(empty);
+      return;
+    }
+
+    chats.slice(0, 12).forEach(chat => {
+      const row = document.createElement("div");
+      row.className = "saved-chat-item";
+      if (chat.id === currentChatId) row.classList.add("active");
+
+      const openBtn = document.createElement("button");
+      openBtn.type = "button";
+      openBtn.className = "saved-chat-open";
+      openBtn.textContent = `💬 ${chat.title || "Untitled chat"}`;
+      openBtn.title = chat.title || "Untitled chat";
+      openBtn.addEventListener("click", () => openSavedChat(chat.id));
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "saved-chat-delete";
+      delBtn.textContent = "×";
+      delBtn.title = "Delete chat";
+      delBtn.setAttribute("aria-label", `Delete ${chat.title || "chat"}`);
+      delBtn.addEventListener("click", event => {
+        event.stopPropagation();
+        deleteSavedChat(chat.id);
+      });
+
+      row.append(openBtn, delBtn);
+      container.appendChild(row);
+    });
+  } catch (error) {
+    console.error("Failed to load saved chats:", error);
+  }
+}
+
+async function openSavedChat(chatId) {
+  if (busy) {
+    toast("Please wait for TINA to finish answering.");
+    return;
+  }
+
+  try {
+    const data = await api(`/api/chats/${encodeURIComponent(chatId)}`);
+    const chat = data.chat;
+    if (!chat) return;
+
+    currentChatId = chat.id;
+    historyMessages = Array.isArray(chat.messages) ? chat.messages : [];
+    revokeChatObjectUrls();
+    $("chatMessages").replaceChildren();
+
+    if (!historyMessages.length) {
+      addMessage("assistant", "This conversation is empty. Ask TINA a question!");
+    } else {
+      historyMessages.forEach(msg => addMessage(msg.role, msg.content));
+    }
+
+    clearSelectedImage();
+    showScreen("chatView");
+    await loadSavedChats();
+  } catch (error) {
+    toast(error.message || "Could not open saved chat.");
+  }
+}
+
+async function deleteSavedChat(chatId) {
+  try {
+    await api(`/api/chats/${encodeURIComponent(chatId)}`, { method: "DELETE" });
+    if (currentChatId === chatId) {
+      currentChatId = null;
+      historyMessages = [];
+      $("chatMessages").replaceChildren();
+      addMessage("assistant", "Hi! I'm here to help you learn. What would you like to explore?");
+    }
+    toast("Chat deleted.");
+    await loadSavedChats();
+  } catch (error) {
+    toast(error.message || "Could not delete chat.");
+  }
+}
+
+async function autoSaveCurrentChat(firstQuestion) {
+  if (!historyMessages.length) return;
+
+  const titleSource = firstQuestion || historyMessages[0]?.content || "New chat";
+  const title = String(titleSource).replace(/\s+/g, " ").trim().slice(0, 60) || "New chat";
+
+  try {
+    const payload = {
+      title,
+      messages: historyMessages.slice(-100)
+    };
+    if (currentChatId) payload.id = currentChatId;
+
+    const saved = await api("/api/chats", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+
+    if (saved.id) currentChatId = saved.id;
+    await loadSavedChats();
+  } catch (error) {
+    console.error("Auto-save chat error:", error);
+  }
 }
 
 /* -------------------- THINKING INDICATOR -------------------- */
@@ -656,6 +926,7 @@ async function sendMessage(message) {
 
   const previousHistory = historyMessages.slice(-10);
   const previewUrl = imageFile ? URL.createObjectURL(imageFile) : null;
+  if (previewUrl) chatObjectUrls.push(previewUrl);
 
   addMessage("user", finalQuestion, previewUrl);
 
@@ -703,6 +974,8 @@ async function sendMessage(message) {
       content: answer
     });
 
+    await autoSaveCurrentChat(finalQuestion);
+
     // Only clear the selected image after a successful response.
     if (imageFile && selectedImage === imageFile) {
       clearSelectedImage();
@@ -718,8 +991,6 @@ async function sendMessage(message) {
 
     toast("TINA could not complete the request. Your selected image is retained.");
   } finally {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-
     setThinking(false);
     busy = false;
     input.focus();
@@ -1067,7 +1338,7 @@ async function refreshProgress() {
 
     const summaryText = document.createElement("p");
     summaryText.textContent =
-      `${data.completed || 0} of ${data.tracked || 0} tracked tasks completed`;
+      `${data.completed || 0} of ${data.total_tasks || data.tracked || 0} roadmap tasks completed`;
 
     summary.append(big, summaryText);
 
@@ -1141,7 +1412,112 @@ function setGreeting() {
       ? "Good Afternoon"
       : "Good Evening";
 
-  $("greetingTitle").textContent = `${greeting}, Student!`;
+  const displayName = currentUser?.name || "Student";
+  $("greetingTitle").textContent = `${greeting}, ${displayName}!`;
+}
+
+/* -------------------- AUTH, THEME & SETTINGS -------------------- */
+
+const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+function applyTheme(mode) {
+  themePreference = ["light", "dark", "system"].includes(mode) ? mode : "dark";
+  localStorage.setItem("tina-theme", themePreference);
+
+  const isDark = themePreference === "system"
+    ? systemDarkQuery.matches
+    : themePreference === "dark";
+
+  document.body.classList.toggle("dark", isDark);
+  document.documentElement.dataset.theme = isDark ? "dark" : "light";
+  updateThemeButton();
+}
+
+systemDarkQuery.addEventListener("change", () => {
+  if (themePreference === "system") applyTheme("system");
+});
+
+function renderAuthUI(authData) {
+  currentUser = authData?.user || null;
+  const isAuth = Boolean(authData?.is_authenticated);
+  const googleConfigured = Boolean(authData?.google_configured);
+  const settings = authData?.settings || {};
+
+  const avatar = $("profileAvatar");
+  if (avatar) {
+    avatar.replaceChildren();
+    if (currentUser?.avatar_url) {
+      const img = document.createElement("img");
+      img.src = currentUser.avatar_url;
+      img.alt = currentUser.name || "User avatar";
+      avatar.appendChild(img);
+    } else {
+      avatar.textContent = "👤";
+    }
+  }
+
+  $("profileName").textContent = currentUser?.name || "Student";
+  $("profileStatus").textContent = isAuth
+    ? (currentUser?.email || "Google account")
+    : "Local profile";
+
+  const signInBtn = $("googleSignInBtn");
+  const logoutBtn = $("logoutBtn");
+
+  if (isAuth) {
+    signInBtn.hidden = true;
+    logoutBtn.hidden = false;
+  } else {
+    signInBtn.hidden = false;
+    signInBtn.title = googleConfigured
+      ? "Sign in with Google"
+      : "Google Sign-In requires GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in .env";
+    logoutBtn.hidden = true;
+  }
+
+  // Populate settings modal fields
+  $("settingName").value = currentUser?.name || "Student";
+  $("settingTheme").value = settings.theme || themePreference || "dark";
+  $("settingEducation").value = settings.education_level || "";
+  $("settingBranch").value = settings.branch || "";
+  $("settingLanguage").value = settings.preferred_language || "English";
+  $("settingGoals").value = settings.learning_goals || "";
+
+  if (settings.theme && !localStorage.getItem("tina-theme-override")) {
+    applyTheme(settings.theme);
+  }
+  setGreeting();
+}
+
+async function loadAuthState() {
+  try {
+    const data = await api("/api/auth/me");
+    if (data.csrf_token) csrfToken = data.csrf_token;
+    renderAuthUI(data);
+  } catch (error) {
+    console.error("Failed to load auth state:", error);
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const authError = params.get("auth_error");
+  if (authError) {
+    toast(`Google Sign-In error: ${authError}`);
+    window.history.replaceState({}, "", "/");
+  }
+}
+
+function openSettingsModal() {
+  $("settingsModal").hidden = false;
+  $("settingName").focus();
+}
+
+function closeSettingsModal() {
+  $("settingsModal").hidden = true;
+}
+
+function setMobileDrawer(open) {
+  document.querySelector(".app").classList.toggle("mobile-nav-open", open);
+  $("sidebarBackdrop").hidden = !open;
 }
 
 /* -------------------- EVENT LISTENERS -------------------- */
@@ -1186,15 +1562,107 @@ $("collapseButton").addEventListener("click", () => {
 // New chat.
 $("newChatButton").addEventListener("click", newChat);
 
-// Dark mode.
-$("themeButton").addEventListener("click", () => {
-  document.body.classList.toggle("dark");
 
+// Mobile drawer toggle & close on nav click.
+$("mobileMenuButton").addEventListener("click", () => {
+  const isOpen = document.querySelector(".app").classList.contains("mobile-nav-open");
+  setMobileDrawer(!isOpen);
+});
+$("sidebarBackdrop").addEventListener("click", () => setMobileDrawer(false));
+$("appSidebar").addEventListener("click", event => {
+  if (event.target.closest(".nav-item, .saved-chat-open, .recent > button")) {
+    setMobileDrawer(false);
+  }
+});
+
+// Settings modal & auth actions.
+$("settingsButton").addEventListener("click", openSettingsModal);
+$("closeSettingsBtn").addEventListener("click", closeSettingsModal);
+$("settingsModal").addEventListener("click", event => {
+  if (event.target === $("settingsModal")) closeSettingsModal();
+});
+
+$("settingsForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const payload = {
+    name: $("settingName").value.trim(),
+    theme: $("settingTheme").value,
+    education_level: $("settingEducation").value,
+    branch: $("settingBranch").value.trim(),
+    preferred_language: $("settingLanguage").value,
+    learning_goals: $("settingGoals").value.trim()
+  };
+
+  try {
+    const res = await api("/api/auth/settings", {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    });
+    localStorage.setItem("tina-theme-override", "1");
+    applyTheme(res.settings?.theme || payload.theme);
+    await loadAuthState();
+    closeSettingsModal();
+    toast("Settings saved.");
+  } catch (error) {
+    toast(error.message || "Could not save settings.");
+  }
+});
+
+$("logoutBtn").addEventListener("click", async () => {
+  try {
+    const res = await api("/api/auth/logout", { method: "POST" });
+    if (res.csrf_token) csrfToken = res.csrf_token;
+    currentChatId = null;
+    historyMessages = [];
+    await loadAuthState();
+    await Promise.allSettled([loadSavedChats(), refreshProgress()]);
+    toast("Signed out.");
+  } catch (error) {
+    toast(error.message || "Could not sign out.");
+  }
+});
+
+$("deleteAccountBtn").addEventListener("click", async () => {
+  const confirmed = window.confirm(
+    "Are you sure you want to delete your account and clear all saved chats and progress? This cannot be undone."
+  );
+  if (!confirmed) return;
+
+  try {
+    const res = await api("/api/auth/account", { method: "DELETE" });
+    if (res.csrf_token) csrfToken = res.csrf_token;
+    currentChatId = null;
+    historyMessages = [];
+    $("chatMessages").replaceChildren();
+    addMessage("assistant", "Your data has been cleared. How can I help you today?");
+    closeSettingsModal();
+    await loadAuthState();
+    await Promise.allSettled([loadSavedChats(), refreshProgress()]);
+    toast("Account data cleared.");
+  } catch (error) {
+    toast(error.message || "Could not delete account.");
+  }
+});
+
+// Dark mode with saved preference (cycles Dark <-> Light on topbar button).
+const themeButton = $("themeButton");
+
+function updateThemeButton() {
   const dark = document.body.classList.contains("dark");
 
-  $("themeButton").textContent = dark ? "☀" : "☾";
-  $("themeButton").title = dark ? "Switch to light mode" : "Switch to dark mode";
+  themeButton.textContent = dark ? "☀" : "☾";
+  themeButton.title = dark
+    ? "Switch to light mode"
+    : "Switch to dark mode";
+}
+
+themeButton.addEventListener("click", () => {
+  const next = document.body.classList.contains("dark") ? "light" : "dark";
+  localStorage.setItem("tina-theme-override", "1");
+  applyTheme(next);
 });
+
+applyTheme(themePreference);
 
 // Notifications.
 $("notificationButton").addEventListener("click", () => {
@@ -1282,12 +1750,14 @@ $("messageInput").addEventListener("paste", event => {
 /* -------------------- INITIALIZE -------------------- */
 
 async function initializeTINA() {
+  await loadAuthState();
   setGreeting();
   showScreen("homeView");
 
   await Promise.allSettled([
     loadRoadmaps(),
-    refreshProgress()
+    refreshProgress(),
+    loadSavedChats()
   ]);
 }
 

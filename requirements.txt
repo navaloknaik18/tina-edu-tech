@@ -3,3 +3,7 @@ groq
 python-dotenv
 gunicorn
 Pillow
+
+pytest
+Authlib
+requests

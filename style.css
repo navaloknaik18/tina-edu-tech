@@ -2410,3 +2410,89 @@ body.dark #removeImageButton {
     max-height: 220px;
   }
 }
+
+
+/* =========================================
+   TINA — SAVED CHATS SIDEBAR
+   ========================================= */
+
+.saved-chats-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.saved-chats-empty {
+  padding: 6px 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.saved-chat-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 9px;
+}
+
+.saved-chat-item.active {
+  background: var(--purple-light);
+}
+
+.saved-chat-open {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #77738a;
+  text-align: left;
+  font-size: 11px;
+}
+
+.saved-chat-item.active .saved-chat-open {
+  color: var(--purple-dark);
+  font-weight: 700;
+}
+
+.saved-chat-open:hover {
+  background: #f5f1ff;
+  color: var(--purple);
+}
+
+.saved-chat-delete {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.saved-chat-delete:hover {
+  background: rgba(220, 60, 80, 0.12);
+  color: #e0465a;
+}
+
+body.dark .saved-chat-open {
+  color: #c1bad4;
+}
+
+body.dark .saved-chat-item.active {
+  background: #382c54;
+}
+
+body.dark .saved-chat-item.active .saved-chat-open,
+body.dark .saved-chat-open:hover {
+  background: #382c54;
+  color: #c4b2ff;
+}

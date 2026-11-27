@@ -3,68 +3,81 @@ from io import BytesIO
 from PIL import Image, UnidentifiedImageError
 import json
 import os
-import sqlite3
+import secrets
 from datetime import datetime, timezone
-from pathlib import Path
 
-from dotenv import load_dotenv
-from flask import Flask, g, jsonify, request, send_from_directory
+from flask import Flask, g, jsonify, request, send_from_directory, session
 from groq import Groq, APIError
+
+from config import Config
+from db.connection import get_db, close_db
+from db.migrations import init_db
+from routes.auth import auth_bp, init_oauth
 
 
 # ============================================================
 # TINA — INTELLIGENT NAVIGATION ASSISTANT
 # ============================================================
 
-BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "tina.db"
-
-load_dotenv(BASE_DIR / ".env")
+BASE_DIR = Config.BASE_DIR
+DB_PATH = Config.DB_PATH
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 6* 1024 * 1024
+app.config.from_object(Config)
+app.teardown_appcontext(close_db)
+init_oauth(app)
+app.register_blueprint(auth_bp)
 
 
 def utc_now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def current_user_id():
+    """Return the active user ID from session (defaults to local user 1)."""
+    return int(g.get("user_id") or 1)
+
+
+@app.before_request
+def load_session_and_verify_csrf():
+    g.user_id = session.get("user_id") or 1
+
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.path.startswith("/api/"):
+        if app.config.get("ENABLE_CSRF", True):
+            expected = session.get("csrf_token") or ""
+            provided = request.headers.get("X-CSRF-Token", "")
+            if not expected or not provided or not secrets.compare_digest(expected, provided):
+                return error_response("Invalid or missing CSRF token.", 403)
+
+
+@app.after_request
+def add_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
+
 # ============================================================
 # AI CONFIGURATION
 # ============================================================
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-GROQ_MODEL = os.getenv(
-    "GROQ_MODEL",
-    "openai/gpt-oss-20b"
-).strip()
+GROQ_API_KEY = Config.GROQ_API_KEY
+GROQ_MODEL = Config.GROQ_MODEL
+GROQ_VERIFY_MODEL = Config.GROQ_VERIFY_MODEL
 
-GROQ_VERIFY_MODEL = os.getenv(
-    "GROQ_VERIFY_MODEL",
-    GROQ_MODEL
-).strip()
-
-AI_TEMPERATURE = 0.2
-MAX_HISTORY_MESSAGES = 12
-MAX_QUESTION_LENGTH = 4000
+AI_TEMPERATURE = Config.AI_TEMPERATURE
+MAX_HISTORY_MESSAGES = Config.MAX_HISTORY_MESSAGES
+MAX_QUESTION_LENGTH = Config.MAX_QUESTION_LENGTH
 
 client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 # ==========================================================
 # IMAGE UNDERSTANDING
 # ==========================================================
 
-GROQ_VISION_MODEL = os.getenv(
-    "GROQ_VISION_MODEL",
-    "qwen/qwen3.8-27b"
-).strip()
-
-MAX_IMAGE_SIZE = 5 * 1024 * 1024
-
-ALLOWED_IMAGE_FORMATS = {
-    "JPEG": "image/jpeg",
-    "PNG": "image/png",
-    "WEBP": "image/webp"
-}
+GROQ_VISION_MODEL = Config.GROQ_VISION_MODEL
+MAX_IMAGE_SIZE = Config.MAX_IMAGE_SIZE
+ALLOWED_IMAGE_FORMATS = Config.ALLOWED_IMAGE_FORMATS
 
 
 @app.route("/api/solve-image", methods=["POST"])
@@ -165,11 +178,19 @@ tell the student exactly what needs clarification.
 Never invent unreadable values or text.
 """
 
+    raw_history = request.form.get("history", "[]")
+    try:
+        parsed_history = json.loads(raw_history)
+    except (TypeError, json.JSONDecodeError):
+        parsed_history = []
+    history = build_chat_history(parsed_history)
+
     vision_messages = [
         {
             "role": "system",
             "content": SYSTEM_PROMPT
         },
+        *history,
         {
             "role": "user",
             "content": [
@@ -763,54 +784,8 @@ CAREERS = {
 
 
 # ============================================================
-# DATABASE
+# DATABASE (imported from db.connection & db.migrations)
 # ============================================================
-
-def get_db():
-    if "db_connection" not in g:
-        connection = sqlite3.connect(DB_PATH, timeout=15)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON")
-        g.db_connection = connection
-
-    return g.db_connection
-
-
-@app.teardown_appcontext
-def close_db(exception=None):
-    connection = g.pop("db_connection", None)
-
-    if connection is not None:
-        if exception is not None:
-            connection.rollback()
-
-        connection.close()
-
-
-def init_db():
-    connection = sqlite3.connect(DB_PATH, timeout=15)
-
-    try:
-        connection.executescript("""
-            CREATE TABLE IF NOT EXISTS chats (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                title TEXT NOT NULL DEFAULT 'New chat',
-                messages TEXT NOT NULL DEFAULT '[]',
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS progress (
-                item_id TEXT PRIMARY KEY,
-                completed INTEGER NOT NULL DEFAULT 0,
-                updated_at TEXT NOT NULL
-            );
-        """)
-
-        connection.commit()
-
-    finally:
-        connection.close()
 
 
 # ============================================================
@@ -986,12 +961,14 @@ def get_all_roadmap_task_ids():
     return valid_ids
 
 
-def get_progress_summary():
+def get_progress_summary(user_id=None):
+    uid = user_id if user_id is not None else current_user_id()
     rows = get_db().execute("""
         SELECT item_id, completed, updated_at
         FROM progress
+        WHERE user_id = ?
         ORDER BY updated_at DESC
-    """).fetchall()
+    """, (uid,)).fetchall()
 
     items = [
         {
@@ -1002,19 +979,45 @@ def get_progress_summary():
         for row in rows
     ]
 
+    valid_ids = get_all_roadmap_task_ids()
+    total_tasks = len(valid_ids)
+    completed_ids = {
+        item["item_id"]
+        for item in items
+        if item["completed"] and item["item_id"] in valid_ids
+    }
+    completed = len(completed_ids)
     tracked = len(items)
-    completed = sum(1 for item in items if item["completed"])
 
     percentage = (
-        round((completed / tracked) * 100)
-        if tracked else 0
+        round((completed / total_tasks) * 100)
+        if total_tasks else 0
     )
+
+    by_career = {}
+    for career_id, career in CAREERS.items():
+        career_task_ids = set()
+        for step_index, step in enumerate(career["steps"]):
+            for topic_index, _ in enumerate(step["topics"]):
+                career_task_ids.add(f"{career_id}-step-{step_index}-topic-{topic_index}")
+            if step.get("project"):
+                career_task_ids.add(f"{career_id}-step-{step_index}-project")
+
+        c_total = len(career_task_ids)
+        c_done = len(career_task_ids & completed_ids)
+        by_career[career_id] = {
+            "completed": c_done,
+            "total": c_total,
+            "percentage": round((c_done / c_total) * 100) if c_total else 0,
+        }
 
     return {
         "items": items,
         "completed": completed,
         "tracked": tracked,
-        "percentage": percentage
+        "total_tasks": total_tasks,
+        "percentage": percentage,
+        "by_career": by_career,
     }
 
 
@@ -1175,12 +1178,14 @@ def chat():
 
 @app.get("/api/chats")
 def list_chats():
+    uid = current_user_id()
     rows = get_db().execute("""
         SELECT id, title, created_at, updated_at
         FROM chats
+        WHERE user_id = ?
         ORDER BY updated_at DESC
         LIMIT 100
-    """).fetchall()
+    """, (uid,)).fetchall()
 
     return jsonify({
         "success": True,
@@ -1222,25 +1227,27 @@ def save_chat():
             })
 
     now = utc_now()
+    uid = current_user_id()
     connection = get_db()
     chat_id = valid_chat_id(data.get("id"))
 
     if chat_id:
         existing = connection.execute(
-            "SELECT id FROM chats WHERE id = ?",
-            (chat_id,)
+            "SELECT id FROM chats WHERE id = ? AND user_id = ?",
+            (chat_id, uid)
         ).fetchone()
 
         if existing:
             connection.execute("""
                 UPDATE chats
                 SET title = ?, messages = ?, updated_at = ?
-                WHERE id = ?
+                WHERE id = ? AND user_id = ?
             """, (
                 title,
                 json.dumps(safe_messages),
                 now,
-                chat_id
+                chat_id,
+                uid
             ))
 
             connection.commit()
@@ -1251,9 +1258,10 @@ def save_chat():
             })
 
     cursor = connection.execute("""
-        INSERT INTO chats (title, messages, created_at, updated_at)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO chats (user_id, title, messages, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?)
     """, (
+        uid,
         title,
         json.dumps(safe_messages),
         now,
@@ -1275,9 +1283,10 @@ def get_chat(chat_id):
     if numeric_id is None:
         return error_response("Invalid chat ID.")
 
+    uid = current_user_id()
     row = get_db().execute(
-        "SELECT * FROM chats WHERE id = ?",
-        (numeric_id,)
+        "SELECT * FROM chats WHERE id = ? AND user_id = ?",
+        (numeric_id, uid)
     ).fetchone()
 
     if row is None:
@@ -1311,11 +1320,12 @@ def delete_chat(chat_id):
     if numeric_id is None:
         return error_response("Invalid chat ID.")
 
+    uid = current_user_id()
     connection = get_db()
 
     cursor = connection.execute(
-        "DELETE FROM chats WHERE id = ?",
-        (numeric_id,)
+        "DELETE FROM chats WHERE id = ? AND user_id = ?",
+        (numeric_id, uid)
     )
 
     connection.commit()
@@ -1369,15 +1379,17 @@ def update_progress(item_id):
             "'completed' must be true or false."
         )
 
+    uid = current_user_id()
     connection = get_db()
 
     connection.execute("""
-        INSERT INTO progress (item_id, completed, updated_at)
-        VALUES (?, ?, ?)
-        ON CONFLICT(item_id) DO UPDATE SET
+        INSERT INTO progress (user_id, item_id, completed, updated_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(user_id, item_id) DO UPDATE SET
             completed = excluded.completed,
             updated_at = excluded.updated_at
     """, (
+        uid,
         item_id,
         int(completed),
         utc_now()
@@ -1389,7 +1401,7 @@ def update_progress(item_id):
         "success": True,
         "item_id": item_id,
         "completed": completed,
-        "progress": get_progress_summary()
+        "progress": get_progress_summary(uid)
     })
 
 
@@ -1433,7 +1445,7 @@ def internal_error(error):
 # START APPLICATION
 # ============================================================
 
-init_db()
+init_db(app.config["DB_PATH"])
 
 
 if __name__ == "__main__":
