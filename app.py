@@ -4,7 +4,7 @@ from PIL import Image, UnidentifiedImageError
 import json
 import os
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from flask import Flask, g, jsonify, request, send_from_directory, session
 from groq import Groq, APIError
@@ -14,6 +14,10 @@ from db.connection import get_db, close_db
 from db.migrations import init_db
 from routes.auth import auth_bp, init_oauth
 from routes.notes import notes_bp
+from routes.coding_lab import coding_lab_bp
+from routes.learning_labs import learning_labs_bp
+from routes.ai_studio import ai_studio_bp
+from routes.hackathons import hackathons_bp
 
 
 # ============================================================
@@ -29,6 +33,10 @@ app.teardown_appcontext(close_db)
 init_oauth(app)
 app.register_blueprint(auth_bp)
 app.register_blueprint(notes_bp)
+app.register_blueprint(coding_lab_bp)
+app.register_blueprint(learning_labs_bp)
+app.register_blueprint(ai_studio_bp)
+app.register_blueprint(hackathons_bp)
 
 
 def utc_now():
@@ -961,6 +969,11 @@ Do not mention internal review instructions.
     return answer, False
 
 
+app.extensions["tina_ai_client"] = client
+app.extensions["tina_generate_verified_answer"] = generate_verified_answer
+app.extensions["tina_profile_context"] = learning_profile_context
+
+
 def valid_chat_id(value):
     try:
         chat_id = int(value)
@@ -990,6 +1003,29 @@ def get_all_roadmap_task_ids():
                 )
 
     return valid_ids
+
+
+def get_roadmap_task_catalog():
+    catalog = {}
+    for career_id, career in CAREERS.items():
+        for step_index, step in enumerate(career["steps"]):
+            for topic_index, topic in enumerate(step["topics"]):
+                catalog[f"{career_id}-step-{step_index}-topic-{topic_index}"] = {
+                    "career_id": career_id,
+                    "career": career["title"],
+                    "stage": step["title"],
+                    "title": topic,
+                    "kind": "topic",
+                }
+            if step.get("project"):
+                catalog[f"{career_id}-step-{step_index}-project"] = {
+                    "career_id": career_id,
+                    "career": career["title"],
+                    "stage": step["title"],
+                    "title": step["project"],
+                    "kind": "project",
+                }
+    return catalog
 
 
 def get_progress_summary(user_id=None):
@@ -1037,10 +1073,68 @@ def get_progress_summary(user_id=None):
         c_total = len(career_task_ids)
         c_done = len(career_task_ids & completed_ids)
         by_career[career_id] = {
+            "title": career["title"],
             "completed": c_done,
             "total": c_total,
             "percentage": round((c_done / c_total) * 100) if c_total else 0,
         }
+
+    now = datetime.now(timezone.utc)
+    today = now.date()
+    first_day = today - timedelta(days=6)
+    month_start = today - timedelta(days=29)
+    events = get_db().execute(
+        """
+        SELECT item_id, completed, occurred_at
+        FROM progress_events
+        WHERE user_id = ? AND occurred_at >= ?
+        ORDER BY occurred_at ASC
+        """,
+        (uid, month_start.isoformat()),
+    ).fetchall()
+    week_counts = { (first_day + timedelta(days=offset)).isoformat(): 0 for offset in range(7) }
+    monthly_completions = 0
+    for event in events:
+        if not event["completed"]:
+            continue
+        event_day = str(event["occurred_at"])[:10]
+        monthly_completions += 1
+        if event_day in week_counts:
+            week_counts[event_day] += 1
+
+    first_event = get_db().execute(
+        "SELECT MIN(occurred_at) AS first_event FROM progress_events WHERE user_id = ?",
+        (uid,),
+    ).fetchone()["first_event"]
+
+    lab_rows = get_db().execute(
+        "SELECT module, activity_id, completed_at FROM lab_completions WHERE user_id = ? ORDER BY completed_at DESC",
+        (uid,),
+    ).fetchall()
+    labs = {"physics": [], "chemistry": []}
+    for row in lab_rows:
+        if row["module"] in labs:
+            labs[row["module"]].append({"activity_id": row["activity_id"], "completed_at": row["completed_at"]})
+
+    catalog = get_roadmap_task_catalog()
+    completed_items = [
+        {"item_id": item_id, **catalog[item_id]}
+        for item_id in sorted(completed_ids)
+        if item_id in catalog
+    ]
+    completed_careers = sum(1 for value in by_career.values() if value["completed"] > 0)
+    project_count = sum(1 for item in completed_items if item["kind"] == "project")
+    achievements = []
+    if completed >= 1:
+        achievements.append({"id": "first_step", "title": "First step", "description": "Marked your first roadmap item complete."})
+    if completed >= 5:
+        achievements.append({"id": "five_items", "title": "Building momentum", "description": "Marked five roadmap items complete."})
+    if project_count:
+        achievements.append({"id": "project_builder", "title": "Project builder", "description": "Marked a roadmap project complete."})
+    if completed_careers >= 2:
+        achievements.append({"id": "path_explorer", "title": "Path explorer", "description": "Made progress in two career roadmaps."})
+    if lab_rows:
+        achievements.append({"id": "lab_explorer", "title": "Lab explorer", "description": "Marked or correctly completed a virtual lab activity."})
 
     return {
         "items": items,
@@ -1049,6 +1143,16 @@ def get_progress_summary(user_id=None):
         "total_tasks": total_tasks,
         "percentage": percentage,
         "by_career": by_career,
+        "activity": {
+            "timezone": "UTC",
+            "week": [{"date": day, "completions": count} for day, count in week_counts.items()],
+            "weekly_completions": sum(week_counts.values()),
+            "monthly_completions": monthly_completions,
+            "tracking_since": first_event,
+        },
+        "completed_items": completed_items,
+        "achievements": achievements,
+        "labs": labs,
     }
 
 
@@ -1418,6 +1522,13 @@ def update_progress(item_id):
     uid = current_user_id()
     connection = get_db()
 
+    previous = connection.execute(
+        "SELECT completed FROM progress WHERE user_id = ? AND item_id = ?",
+        (uid, item_id),
+    ).fetchone()
+    changed = previous is None or bool(previous["completed"]) != completed
+    now = utc_now()
+
     connection.execute("""
         INSERT INTO progress (user_id, item_id, completed, updated_at)
         VALUES (?, ?, ?, ?)
@@ -1428,8 +1539,14 @@ def update_progress(item_id):
         uid,
         item_id,
         int(completed),
-        utc_now()
+        now
     ))
+
+    if changed:
+        connection.execute(
+            "INSERT INTO progress_events (user_id, item_id, completed, occurred_at) VALUES (?, ?, ?, ?)",
+            (uid, item_id, int(completed), now),
+        )
 
     connection.commit()
 

@@ -2719,3 +2719,150 @@ body.dark .note-list-item:hover, body.dark .note-list-item.active { border-color
   .note-editor-footer { align-items: flex-start; flex-direction: column; }
   .note-editor-footer > div { justify-content: flex-start; }
 }
+
+/* STUDENT PROGRESS DASHBOARD */
+.progress-summary { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 3px 17px; }
+.progress-summary > strong { grid-row: span 2; }
+.progress-summary > p { margin: 0; }
+.progress-summary > progress { grid-column: 1 / -1; width: 100%; height: 12px; margin-top: 8px; }
+.progress-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 8px; }
+.progress-stat-card { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 3px 12px; padding: 15px; border: 1px solid var(--border); border-radius: 13px; background: var(--background); }
+.progress-stat-card > strong { grid-row: span 2; color: var(--purple); font-size: 27px; line-height: 1; }
+.progress-stat-card > b { font-size: 11px; }
+.progress-stat-card > small { color: var(--muted); font-size: 9px; }
+.progress-history-note { margin: 6px 0 14px; color: var(--muted); font-size: 10px; line-height: 1.55; }
+.progress-panel { margin-top: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.progress-panel > h3 { margin: 0 0 13px; font-size: 13px; }
+.activity-chart { min-height: 128px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: 9px; padding: 4px 0 0; }
+.activity-day { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 6px; }
+.activity-day > b { color: var(--muted); font-size: 9px; }
+.activity-day > span { width: min(34px, 70%); min-height: 4px; border-radius: 7px 7px 3px 3px; background: #dfdbe8; }
+.activity-day > span.has-activity { background: linear-gradient(180deg, #a98bff, #7450df); }
+.activity-day > small { color: var(--muted); font-size: 9px; }
+.career-progress-list { display: grid; gap: 14px; }
+.career-progress-row { display: grid; gap: 6px; }
+.career-progress-label { display: flex; justify-content: space-between; gap: 12px; }
+.career-progress-label b { font-size: 10px; }
+.career-progress-label small { color: var(--muted); font-size: 9px; white-space: nowrap; }
+.career-progress-row progress { width: 100%; height: 8px; }
+.achievement-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.achievement-badge { display: grid; gap: 4px; padding: 11px; border: 1px solid #e6ddff; border-radius: 11px; background: #f7f3ff; }
+.achievement-badge b { color: #5d429c; font-size: 10px; }
+.achievement-badge small { color: var(--muted); font-size: 9px; line-height: 1.45; }
+.completed-learning-list { display: grid; gap: 6px; max-height: 330px; overflow-y: auto; }
+.completed-learning-list .tracked-item { align-items: flex-start; }
+body.dark .achievement-badge { border-color: #493968; background: #2a233a; }
+body.dark .achievement-badge b { color: #d7c7ff; }
+body.dark .activity-day > span { background: #413b50; }
+
+@media (max-width: 560px) {
+  .progress-stats { grid-template-columns: 1fr; }
+  .achievement-list { grid-template-columns: 1fr; }
+  .activity-chart { gap: 4px; }
+  .progress-panel { padding: 13px; }
+}
+
+@media (max-width: 880px) and (min-width: 561px) {
+  .progress-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* SAFE PROGRAMMING PRACTICE LAB */
+.coding-lab-view { min-height: 75vh; }
+.coding-lab-layout { display: grid; grid-template-columns: minmax(185px, 0.65fr) minmax(0, 1.8fr); gap: 14px; margin-top: 16px; }
+.coding-exercise-panel, .coding-workspace > * { min-width: 0; }
+.coding-exercise-panel { padding: 13px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.coding-exercise-panel .form-field { margin: 0 0 10px; }
+.coding-exercise-list { display: grid; gap: 7px; max-height: 65vh; overflow-y: auto; }
+.coding-exercise-option { display: grid; gap: 4px; width: 100%; padding: 10px; border: 1px solid transparent; border-radius: 10px; background: var(--background); color: var(--text); text-align: left; }
+.coding-exercise-option:hover, .coding-exercise-option.active { border-color: #cfc0ff; background: var(--purple-light); }
+.coding-exercise-option b { font-size: 10px; }
+.coding-exercise-option small { color: var(--muted); font-size: 9px; }
+.coding-workspace { display: grid; align-content: start; gap: 11px; min-width: 0; }
+.coding-task-panel, .coding-coach-panel { padding: 14px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); }
+.coding-task-meta { display: flex; gap: 8px; color: var(--purple); font-size: 9px; font-weight: 750; }
+.coding-task-meta span { padding: 3px 7px; border-radius: 999px; background: var(--purple-light); }
+.coding-task-panel h3, .coding-coach-panel h3 { margin: 8px 0 5px; font-size: 13px; }
+.coding-task-panel p, .coding-coach-panel p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.coding-workspace .form-field { margin: 0; }
+.coding-workspace .form-field > span { display: block; margin-bottom: 5px; font-size: 10px; font-weight: 750; }
+.coding-workspace .form-field > span small { color: var(--muted); font-weight: 400; }
+.coding-workspace textarea, .coding-exercise-panel select { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--background); color: var(--text); font: inherit; font-size: 11px; }
+.coding-workspace #codingEditor { min-height: 285px; resize: vertical; tab-size: 2; font-family: Consolas, "Cascadia Code", monospace; line-height: 1.6; white-space: pre; }
+.coding-workspace #codingQuestion { resize: vertical; }
+.coding-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.coding-actions button { padding: 8px 10px; border-radius: 8px; font-size: 9px; }
+.coding-runner-note { margin: -4px 0 0; padding: 9px 11px; border-left: 3px solid #d69a46; border-radius: 5px; background: #fff7e8; color: #735522; font-size: 9px; line-height: 1.55; }
+.coding-coach-panel { min-height: 70px; }
+.coding-coach-panel h3 { margin-top: 0; }
+body.dark .coding-exercise-option:hover, body.dark .coding-exercise-option.active { border-color: #54417d; background: #382c54; }
+body.dark .coding-runner-note { border-left-color: #d19a46; background: #3a3123; color: #ead4ab; }
+
+@media (max-width: 760px) {
+  .coding-lab-layout { grid-template-columns: 1fr; }
+  .coding-exercise-list { max-height: 210px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 480px) {
+  .coding-exercise-list { grid-template-columns: 1fr; }
+  .coding-actions button { flex: 1 1 42%; }
+}
+
+/* PHYSICS AND CHEMISTRY LEARNING LABS */
+.lab-module-tabs, .chemistry-mode-tabs { display: flex; flex-wrap: wrap; gap: 7px; margin: 15px 0; }
+.lab-module-tabs button, .chemistry-mode-tabs button { padding: 8px 13px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--muted); font-size: 10px; font-weight: 700; }
+.lab-module-tabs button.active, .chemistry-mode-tabs button.active { border-color: #cfc0ff; background: var(--purple-light); color: var(--purple-dark); }
+.learning-lab-panel { display: grid; gap: 13px; padding: 16px; border: 1px solid var(--border); border-radius: 15px; background: var(--surface); }
+.learning-lab-panel > .form-field { margin: 0; }
+.learning-lab-panel .form-field > span { display: block; margin-bottom: 5px; font-size: 10px; font-weight: 750; }
+.learning-lab-panel input, .learning-lab-panel select { width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--background); color: var(--text); font: inherit; font-size: 11px; }
+.physics-activity-description { padding: 13px; border: 1px solid var(--border); border-radius: 11px; background: var(--background); }
+.physics-activity-description h3, #atomExplorerPanel h3, #reactionBalancerPanel h3 { margin: 0 0 5px; font-size: 13px; }
+.physics-activity-description p, #atomExplorerPanel > p, #reactionBalancerPanel > p { margin: 0 0 7px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+.physics-activity-description b { color: var(--purple); font-family: Consolas, monospace; font-size: 10px; }
+.lab-parameter-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.lab-parameter-grid .form-field { margin: 0; }
+.lab-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lab-actions button { padding: 8px 11px; border-radius: 8px; font-size: 10px; }
+.lab-result { min-height: 42px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); color: var(--text); font-size: 10px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lab-safety-note { margin: -4px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
+.reaction-coefficients { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 13px; border: 1px solid var(--border); border-radius: 11px; background: var(--background); }
+.reaction-coefficient { display: grid; justify-items: center; gap: 5px; min-width: 52px; }
+.reaction-coefficient input { width: 54px; text-align: center; }
+.reaction-coefficient b { font-size: 14px; }
+.reaction-plus, .reaction-arrow { color: var(--purple); font-size: 18px; font-weight: 800; }
+.reaction-arrow { padding: 0 2px; }
+.lab-progress-list { display: grid; gap: 8px; }
+.lab-progress-row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 9px; }
+.lab-progress-row b { font-size: 10px; }
+.lab-progress-row small { color: var(--muted); font-size: 9px; }
+body.dark .lab-module-tabs button.active, body.dark .chemistry-mode-tabs button.active { border-color: #54417d; background: #382c54; color: #d7c7ff; }
+
+@media (max-width: 650px) {
+  .lab-parameter-grid { grid-template-columns: 1fr; }
+  .lab-actions button { flex: 1 1 42%; }
+  .learning-lab-panel { padding: 12px; }
+}
+
+/* AI Studio and hackathon planning */
+.studio-view, .hackathons-view { max-width: 1050px; }
+.studio-panel { margin: 1rem 0; padding: 1.25rem; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.studio-panel h3 { margin-top: 0; }
+.studio-privacy-note { max-width: 78ch; font-size: .92rem; color: var(--muted); }
+#studioImageResult { margin: 1.25rem 0 0; }
+#studioGeneratedImage { display: block; max-width: min(100%, 720px); max-height: 70vh; object-fit: contain; border-radius: 12px; }
+#studioImageResult figcaption { margin: .75rem 0; }
+.hackathon-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .8rem; }
+.hackathon-sources article, .hackathon-card { padding: 1rem; border: 1px solid var(--border); border-radius: 12px; }
+.hackathon-sources p, .hackathon-card p { margin-bottom: 0; }
+.hackathon-form { display: grid; gap: .75rem; }
+.hackathon-list { display: grid; gap: .9rem; }
+.hackathon-card { display: grid; gap: .8rem; }
+.hackathon-card h4 { margin: 0; }
+.hackathon-checklist { display: grid; gap: .5rem; }
+.hackathon-checklist label { display: flex; align-items: flex-start; gap: .55rem; }
+.hackathon-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.hackathon-card textarea { display: block; width: 100%; margin-top: .4rem; }
+@media (max-width: 640px) {
+  .studio-panel { padding: 1rem; }
+  .hackathon-card-actions > button { width: 100%; }
+}

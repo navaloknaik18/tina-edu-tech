@@ -32,7 +32,10 @@
       <p class="nav-label">EXPLORE</p>
       <button class="nav-item" data-screen="roadmapsView">♧ <span>Career Roadmaps</span></button>
       <button class="nav-item" data-prompt="Teach me a topic step by step">📖 <span>Learning Studio</span></button>
-      <button class="nav-item" data-prompt="Suggest beginner-friendly coding projects">‹/› <span>Project Lab</span></button>
+      <button class="nav-item" data-screen="codingLabView">‹/› <span>Programming Lab</span></button>
+      <button class="nav-item" data-screen="learningLabsView">⚗ <span>Learning Labs</span></button>
+      <button class="nav-item" data-screen="aiStudioView">✦ <span>AI Studio</span></button>
+      <button class="nav-item" data-screen="hackathonsView">⌁ <span>Hackathons</span></button>
       <button class="nav-item" data-prompt="Recommend free learning resources">📁 <span>Resources</span></button>
     </nav>
 
@@ -230,7 +233,7 @@
         <section id="trackerView" class="content-view" hidden>
           <div class="chat-heading">
             <div class="mini-logo">✓</div>
-            <div><h2>Skill Tracker</h2><p>Track tasks completed in your career roadmap.</p></div>
+            <div><h2>My Progress</h2><p>See completed roadmap work and activity TINA has recorded.</p></div>
             <button data-screen="homeView">← Home</button>
           </div>
           <div id="trackerContent"><p>Loading your progress...</p></div>
@@ -256,6 +259,123 @@
               <div class="note-editor-footer"><small id="noteUpdatedAt">New note</small><div><button type="button" id="explainNoteButton" class="secondary-button" disabled>Ask TINA to explain</button><button type="button" id="deleteNoteButton" class="danger-btn" hidden>Delete</button><button type="submit" class="primary-btn">Save note</button></div></div>
             </form>
           </div>
+        </section>
+
+        <!-- PROGRAMMING LAB -->
+        <section id="codingLabView" class="content-view coding-lab-view" hidden>
+          <div class="chat-heading">
+            <div class="mini-logo">‹/›</div>
+            <div><h2>Programming Lab</h2><p>Practice with guided exercises and TINA’s coding coach.</p></div>
+            <button type="button" data-screen="homeView">← Home</button>
+          </div>
+          <div id="codingLabStatus" class="status-note" role="status">Loading exercises...</div>
+          <div class="coding-lab-layout">
+            <aside class="coding-exercise-panel" aria-label="Programming exercises">
+              <label class="form-field"><span>Language</span><select id="codingLanguageFilter"><option value="all">All languages</option></select></label>
+              <div id="codingExerciseList" class="coding-exercise-list"></div>
+            </aside>
+            <div class="coding-workspace">
+              <section class="coding-task-panel">
+                <div class="coding-task-meta"><span id="codingExerciseLanguage"></span><span id="codingExerciseLevel"></span></div>
+                <h3 id="codingExerciseTitle">Choose an exercise</h3>
+                <p id="codingExerciseDescription">Select a starter exercise from the list.</p>
+                <p id="codingExerciseHint" class="coding-inline-hint" hidden></p>
+              </section>
+              <label class="form-field code-field"><span>Your code</span><textarea id="codingEditor" rows="14" maxlength="8000" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Student code editor" placeholder="Choose an exercise to load its starter code..."></textarea></label>
+              <label class="form-field"><span>Question or error message <small>(optional)</small></span><textarea id="codingQuestion" rows="2" maxlength="1000" placeholder="Describe what you are stuck on or paste an error message."></textarea></label>
+              <div class="coding-actions">
+                <button type="button" id="saveCodeButton" class="primary-btn" disabled>Save my work</button>
+                <button type="button" id="hintCodeButton" class="secondary-button" disabled>Get a hint</button>
+                <button type="button" id="debugCodeButton" class="secondary-button" disabled>Explain an issue</button>
+                <button type="button" id="reviewCodeButton" class="secondary-button" disabled>Review my approach</button>
+                <button type="button" id="runCodeButton" class="secondary-button" disabled title="An isolated code runner is not configured">Run · unavailable</button>
+              </div>
+              <p id="codingRunnerNote" class="coding-runner-note">Code execution is disabled. TINA does not run student code in the Flask server; an isolated runner must be configured before Run can be enabled.</p>
+              <section class="coding-coach-panel" aria-live="polite" aria-labelledby="codingCoachTitle">
+                <h3 id="codingCoachTitle">TINA’s coding coach</h3>
+                <p id="codingCoachReply">Choose Hint, Explain an issue, or Review my approach. Coaching requires a configured AI provider.</p>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <!-- PHYSICS AND CHEMISTRY LABS -->
+        <section id="learningLabsView" class="content-view learning-labs-view" hidden>
+          <div class="chat-heading">
+            <div class="mini-logo">⚗</div>
+            <div><h2>Learning Labs</h2><p>Explore classroom concepts with bounded, educational simulations.</p></div>
+            <button type="button" data-screen="homeView">← Home</button>
+          </div>
+          <div class="lab-module-tabs" role="tablist" aria-label="Choose a learning lab">
+            <button type="button" id="physicsTab" class="active" role="tab" aria-selected="true">Physics</button>
+            <button type="button" id="chemistryTab" role="tab" aria-selected="false">Chemistry</button>
+          </div>
+          <p id="learningLabsStatus" class="status-note" role="status">Loading lab activities...</p>
+          <section id="physicsLabPanel" class="learning-lab-panel" role="tabpanel" aria-labelledby="physicsTab">
+            <label class="form-field"><span>Simulation</span><select id="physicsSimulation"></select></label>
+            <div class="physics-activity-description">
+              <h3 id="physicsTitle"></h3><p id="physicsDescription"></p><b id="physicsFormula"></b>
+            </div>
+            <div id="physicsParameters" class="lab-parameter-grid"></div>
+            <div class="lab-actions"><button type="button" id="runPhysicsSimulation" class="primary-btn">Run simulation</button><button type="button" id="markPhysicsExplored" class="secondary-button" disabled>Mark as explored</button><button type="button" id="askTinaPhysics" class="secondary-button" disabled>Ask TINA about this result</button></div>
+            <div id="physicsResult" class="lab-result" aria-live="polite">Adjust values and run the simulation to see calculated results.</div>
+            <p class="lab-safety-note">These are simplified educational models. The circuit example is limited to 12 V and is not a wiring guide.</p>
+          </section>
+          <section id="chemistryLabPanel" class="learning-lab-panel" role="tabpanel" aria-labelledby="chemistryTab" hidden>
+            <div class="chemistry-mode-tabs" role="group" aria-label="Chemistry activity">
+              <button type="button" id="atomModeButton" class="active">Atomic structure</button>
+              <button type="button" id="balanceModeButton">Balance an equation</button>
+            </div>
+            <div id="atomExplorerPanel">
+              <h3>Atomic structure explorer</h3><p>Change particle counts to explore atomic number, mass number, and net charge for elements 1–10.</p>
+              <div class="lab-parameter-grid">
+                <label class="form-field"><span>Protons (1–10)</span><input id="atomProtons" type="number" min="1" max="10" step="1" value="6"></label>
+                <label class="form-field"><span>Neutrons (0–20)</span><input id="atomNeutrons" type="number" min="0" max="20" step="1" value="6"></label>
+                <label class="form-field"><span>Electrons (0–20)</span><input id="atomElectrons" type="number" min="0" max="20" step="1" value="6"></label>
+              </div>
+              <div class="lab-actions"><button type="button" id="exploreAtomButton" class="primary-btn">Explore this atom</button><button type="button" id="askTinaAtom" class="secondary-button" disabled>Ask TINA</button></div>
+              <div id="atomResult" class="lab-result" aria-live="polite">Set particle counts and explore the model.</div>
+            </div>
+            <div id="reactionBalancerPanel" hidden>
+              <h3>Balance a chemical equation</h3><p>Use whole-number coefficients to conserve each element. These are symbolic, classroom-level examples; no real-world experiment is involved.</p>
+              <label class="form-field"><span>Example reaction</span><select id="reactionSelect"></select></label>
+              <div id="reactionCoefficientFields" class="reaction-coefficients"></div>
+              <div class="lab-actions"><button type="button" id="checkReactionButton" class="primary-btn">Check balance</button><button type="button" id="askTinaReaction" class="secondary-button" disabled>Ask TINA</button></div>
+              <div id="reactionResult" class="lab-result" aria-live="polite">Enter coefficients and check your answer.</div>
+            </div>
+          </section>
+        </section>
+
+        <!-- AI STUDIO -->
+        <section id="aiStudioView" class="content-view studio-view" hidden>
+          <div class="chat-heading"><div class="mini-logo">✦</div><div><h2>AI Studio</h2><p>Create with connected AI tools.</p></div><button type="button" data-screen="homeView">← Home</button></div>
+          <section class="studio-panel"><h3>Image generation</h3><p id="studioImageStatus" role="status">Checking provider availability...</p>
+            <label class="form-field"><span>Describe an image</span><textarea id="studioImagePrompt" rows="4" maxlength="1200" placeholder="For example: a friendly illustrated diagram of the water cycle for a science notebook"></textarea></label>
+            <p class="studio-privacy-note">When enabled, your description is sent to the image provider configured by this app’s server owner. Each student can make up to three requests per 24 hours. Provider use may have costs.</p>
+            <button id="generateStudioImage" type="button" class="primary-btn" disabled>Generate image</button>
+            <p id="studioGenerationStatus" role="status" aria-live="polite"></p>
+            <figure id="studioImageResult" hidden><img id="studioGeneratedImage" alt="Image generated from your description"><figcaption id="studioImageCaption"></figcaption><a id="downloadStudioImage" download="tina-generated-image.jpg">Download image</a></figure>
+          </section>
+          <section class="studio-panel"><h3>Video generation</h3><p id="studioVideoStatus" role="status">Checking provider availability...</p></section>
+        </section>
+
+        <!-- HACKATHON DISCOVERY -->
+        <section id="hackathonsView" class="content-view hackathons-view" hidden>
+          <div class="chat-heading"><div class="mini-logo">⌁</div><div><h2>Hackathon discovery</h2><p>Find official event pages, save opportunities, and prepare at your own pace.</p></div><button type="button" data-screen="homeView">← Home</button></div>
+          <p class="studio-privacy-note">Check current dates, age rules, eligibility, and event terms on the organizer’s page. TINA never submits applications, accepts terms, or uploads files.</p>
+          <section class="studio-panel"><h3>Official discovery sources</h3><div id="hackathonSources" class="hackathon-sources"></div></section>
+          <section class="studio-panel"><h3>Save an opportunity</h3>
+            <form id="hackathonForm" class="hackathon-form">
+              <label class="form-field"><span>Event name</span><input id="hackathonTitle" required maxlength="160"></label>
+              <label class="form-field"><span>Official event link (MLH, Devpost, or NASA Space Apps)</span><input id="hackathonUrl" type="url" required maxlength="1000" placeholder="https://..."></label>
+              <label class="form-field"><span>Deadline and time zone, if listed</span><input id="hackathonDeadline" maxlength="400" placeholder="Check the official page"></label>
+              <label class="form-field"><span>Eligibility notes</span><textarea id="hackathonEligibility" maxlength="4000" rows="2"></textarea></label>
+              <label class="form-field"><span>Theme or idea</span><textarea id="hackathonTheme" maxlength="4000" rows="2"></textarea></label>
+              <label class="form-field"><span>Problem statement</span><textarea id="hackathonProblem" maxlength="4000" rows="3"></textarea></label>
+              <button class="primary-btn" type="submit">Save opportunity</button><p id="hackathonFormStatus" role="status"></p>
+            </form>
+          </section>
+          <section class="studio-panel"><h3>My opportunities</h3><div id="hackathonList" class="hackathon-list"><p>Loading saved opportunities...</p></div></section>
         </section>
 
         <!-- COMPOSER -->
@@ -417,6 +537,13 @@ let themePreference = localStorage.getItem("tina-theme") || "dark";
 let busy = false;
 let careerData = {};
 let notesCache = [];
+let codingExercises = [];
+let selectedCodingExerciseId = "";
+let codingCoachBusy = false;
+let learningLabCatalog = null;
+let lastPhysicsResult = null;
+let lastAtomResult = null;
+let lastReactionResult = null;
 let toastTimer = null;
 let roadmapsLoading = null;
 
@@ -734,7 +861,7 @@ function addMessage(role, text, imageUrl = null) {
 /* -------------------- SCREEN NAVIGATION -------------------- */
 
 function showScreen(screenId) {
-  const screens = ["homeView", "chatView", "roadmapsView", "trackerView", "notesView"];
+  const screens = ["homeView", "chatView", "roadmapsView", "trackerView", "notesView", "codingLabView", "learningLabsView", "aiStudioView", "hackathonsView"];
 
   if (!screens.includes(screenId)) {
     console.error("Unknown screen:", screenId);
@@ -1400,67 +1527,185 @@ function buildTaskCatalog() {
 async function refreshProgress() {
   try {
     const data = await api("/api/progress");
-
     const percent = Math.max(0, Math.min(100, Number(data.percentage) || 0));
-
     $("journeyProgressBar").style.width = `${percent}%`;
     $("journeyPercent").textContent = `${percent}%`;
 
     const container = $("trackerContent");
     container.replaceChildren();
-
     const summary = document.createElement("div");
-    summary.className = "tracker-summary";
-
+    summary.className = "tracker-summary progress-summary";
     const big = document.createElement("strong");
     big.textContent = `${percent}%`;
-
     const summaryText = document.createElement("p");
-    summaryText.textContent =
-      `${data.completed || 0} of ${data.total_tasks || data.tracked || 0} roadmap tasks completed`;
-
-    summary.append(big, summaryText);
-
+    summaryText.textContent = `${data.completed || 0} of ${data.total_tasks || 0} roadmap items marked complete`;
     const progressBar = document.createElement("progress");
     progressBar.max = 100;
     progressBar.value = percent;
-    progressBar.setAttribute("aria-label", "Learning progress");
+    progressBar.setAttribute("aria-label", "Overall roadmap completion");
+    summary.append(big, summaryText, progressBar);
+    container.appendChild(summary);
 
-    container.append(summary, progressBar);
-
-    if (!data.items || data.items.length === 0) {
-      const note = document.createElement("p");
-      note.className = "empty-note";
-      note.textContent =
-        "No tasks tracked yet. Open Career Roadmaps, choose a path, and tick tasks as you complete them.";
-      container.appendChild(note);
-      return;
-    }
-
-    const list = document.createElement("div");
-    list.className = "tracked-list";
-
-    const catalog = buildTaskCatalog();
-
-    data.items.forEach(item => {
-      const row = document.createElement("div");
-      row.className = "tracked-item";
-
-      const status = document.createElement("span");
-      status.textContent = item.completed ? "✓" : "○";
-
-      const name = document.createElement("span");
-      const information = catalog[item.item_id];
-
-      name.textContent = information
-        ? `${information.career} — ${information.task}`
-        : item.item_id;
-
-      row.append(status, name);
-      list.appendChild(row);
+    const activity = data.activity || {};
+    const stats = document.createElement("section");
+    stats.className = "progress-stats";
+    [
+      ["This week", activity.weekly_completions || 0, "roadmap completions recorded in the last 7 days"],
+      ["Last 30 days", activity.monthly_completions || 0, "roadmap completions recorded in the last 30 days"],
+      ["Virtual labs", (data.labs?.physics?.length || 0) + (data.labs?.chemistry?.length || 0), "activities explored or correctly balanced"]
+    ].forEach(([label, value, detail]) => {
+      const card = document.createElement("article");
+      card.className = "progress-stat-card";
+      const number = document.createElement("strong");
+      number.textContent = String(value);
+      const title = document.createElement("b");
+      title.textContent = label;
+      const caption = document.createElement("small");
+      caption.textContent = detail;
+      card.append(number, title, caption);
+      stats.appendChild(card);
     });
+    container.appendChild(stats);
 
-    container.appendChild(list);
+    const historyNote = document.createElement("p");
+    historyNote.className = "progress-history-note";
+    historyNote.textContent = activity.tracking_since
+      ? `Activity history has been recorded since ${new Date(activity.tracking_since).toLocaleDateString()}. Earlier roadmap checks are included in overall progress, but not in weekly or monthly activity.`
+      : "Weekly and monthly activity starts when you change a roadmap item. Existing roadmap checks count toward overall progress, but older activity was not recorded.";
+    container.appendChild(historyNote);
+
+    const activitySection = document.createElement("section");
+    activitySection.className = "progress-panel";
+    const activityHeading = document.createElement("h3");
+    activityHeading.textContent = "Roadmap activity · last 7 days (UTC)";
+    activitySection.appendChild(activityHeading);
+    const chart = document.createElement("div");
+    chart.className = "activity-chart";
+    chart.setAttribute("role", "img");
+    chart.setAttribute("aria-label", (activity.week || []).map(day => `${day.date}: ${day.completions} completions`).join("; "));
+    (activity.week || []).forEach(day => {
+      const column = document.createElement("div");
+      column.className = "activity-day";
+      const count = document.createElement("b");
+      count.textContent = String(day.completions);
+      const bar = document.createElement("span");
+      bar.style.height = `${Math.max(4, Math.min(100, day.completions * 18))}px`;
+      bar.classList.toggle("has-activity", day.completions > 0);
+      const label = document.createElement("small");
+      label.textContent = new Date(`${day.date}T00:00:00Z`).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" });
+      column.append(count, bar, label);
+      chart.appendChild(column);
+    });
+    activitySection.appendChild(chart);
+    container.appendChild(activitySection);
+
+    const careersSection = document.createElement("section");
+    careersSection.className = "progress-panel";
+    const careerHeading = document.createElement("h3");
+    careerHeading.textContent = "Career roadmap progress";
+    careersSection.appendChild(careerHeading);
+    const careerList = document.createElement("div");
+    careerList.className = "career-progress-list";
+    const careerNames = Object.fromEntries(Object.entries(data.by_career || {}).map(([id, career]) => [id, career.title || id]));
+    Object.entries(careerData).forEach(([id, career]) => { careerNames[id] ||= career.title || id; });
+    Object.entries(data.by_career || {}).forEach(([id, career]) => {
+      const row = document.createElement("div");
+      row.className = "career-progress-row";
+      const line = document.createElement("div");
+      line.className = "career-progress-label";
+      const name = document.createElement("b");
+      name.textContent = careerNames[id] || id;
+      const tally = document.createElement("small");
+      tally.textContent = `${career.completed} / ${career.total} · ${career.percentage}%`;
+      line.append(name, tally);
+      const bar = document.createElement("progress");
+      bar.max = 100;
+      bar.value = career.percentage;
+      bar.setAttribute("aria-label", `${careerNames[id] || id} roadmap completion`);
+      row.append(line, bar);
+      careerList.appendChild(row);
+    });
+    careersSection.appendChild(careerList);
+    container.appendChild(careersSection);
+
+    const labsSection = document.createElement("section");
+    labsSection.className = "progress-panel";
+    const labsHeading = document.createElement("h3");
+    labsHeading.textContent = "Virtual lab activity";
+    labsSection.appendChild(labsHeading);
+    const labList = document.createElement("div");
+    labList.className = "lab-progress-list";
+    [["Physics", data.labs?.physics || []], ["Chemistry", data.labs?.chemistry || []]].forEach(([module, records]) => {
+      const row = document.createElement("div");
+      row.className = "lab-progress-row";
+      const title = document.createElement("b");
+      title.textContent = module;
+      const detail = document.createElement("small");
+      detail.textContent = records.length ? `${records.length} activity record${records.length === 1 ? "" : "s"}` : "No activity recorded yet";
+      row.append(title, detail);
+      labList.appendChild(row);
+    });
+    labsSection.appendChild(labList);
+    const labFootnote = document.createElement("p");
+    labFootnote.className = "progress-history-note";
+    labFootnote.textContent = "Physics records are student-marked as explored. Chemistry records include atom explorations and correctly balanced equations.";
+    labsSection.appendChild(labFootnote);
+    container.appendChild(labsSection);
+
+    const achievementsSection = document.createElement("section");
+    achievementsSection.className = "progress-panel";
+    const achievementsHeading = document.createElement("h3");
+    achievementsHeading.textContent = "Achievements";
+    achievementsSection.appendChild(achievementsHeading);
+    const achievements = data.achievements || [];
+    if (!achievements.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-note";
+      empty.textContent = "Complete a roadmap item to earn your first achievement.";
+      achievementsSection.appendChild(empty);
+    } else {
+      const badges = document.createElement("div");
+      badges.className = "achievement-list";
+      achievements.forEach(achievement => {
+        const badge = document.createElement("article");
+        badge.className = "achievement-badge";
+        const title = document.createElement("b");
+        title.textContent = achievement.title;
+        const description = document.createElement("small");
+        description.textContent = achievement.description;
+        badge.append(title, description);
+        badges.appendChild(badge);
+      });
+      achievementsSection.appendChild(badges);
+    }
+    container.appendChild(achievementsSection);
+
+    const completedSection = document.createElement("section");
+    completedSection.className = "progress-panel";
+    const completedHeading = document.createElement("h3");
+    completedHeading.textContent = `Completed learning items (${(data.completed_items || []).length})`;
+    completedSection.appendChild(completedHeading);
+    if (!data.completed_items?.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-note";
+      empty.textContent = "No roadmap items marked complete yet. Choose a roadmap and check off what you finish.";
+      completedSection.appendChild(empty);
+    } else {
+      const list = document.createElement("div");
+      list.className = "completed-learning-list";
+      data.completed_items.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "tracked-item";
+        const status = document.createElement("span");
+        status.textContent = "✓";
+        const name = document.createElement("span");
+        name.textContent = `${item.career} · ${item.stage} · ${item.title}${item.kind === "project" ? " (project)" : ""}`;
+        row.append(status, name);
+        list.appendChild(row);
+      });
+      completedSection.appendChild(list);
+    }
+    container.appendChild(completedSection);
 
   } catch (error) {
     console.error("Progress loading error:", error);
@@ -1552,6 +1797,342 @@ async function openNotes() {
   if (notesCache.length) openNote(notesCache[0].id);
   else resetNoteEditor();
 }
+
+/* -------------------- PROGRAMMING LAB -------------------- */
+
+function renderCodingExercises() {
+  const list = $("codingExerciseList");
+  list.replaceChildren();
+  const language = $("codingLanguageFilter").value;
+  codingExercises.filter(exercise => language === "all" || exercise.language === language).forEach(exercise => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "coding-exercise-option";
+    button.classList.toggle("active", exercise.id === selectedCodingExerciseId);
+    button.dataset.codeExercise = exercise.id;
+    const title = document.createElement("b");
+    title.textContent = exercise.title;
+    const meta = document.createElement("small");
+    meta.textContent = `${exercise.language} · ${exercise.level}`;
+    button.append(title, meta);
+    list.appendChild(button);
+  });
+}
+
+async function loadCodingExercise(exerciseId) {
+  const exercise = codingExercises.find(item => item.id === exerciseId);
+  if (!exercise) return;
+  selectedCodingExerciseId = exercise.id;
+  renderCodingExercises();
+  $("codingExerciseLanguage").textContent = exercise.language;
+  $("codingExerciseLevel").textContent = exercise.level;
+  $("codingExerciseTitle").textContent = exercise.title;
+  $("codingExerciseDescription").textContent = exercise.description;
+  $("codingEditor").value = "";
+  $("codingCoachReply").textContent = "Choose Hint, Explain an issue, or Review my approach. Coaching requires a configured AI provider.";
+  ["saveCodeButton", "hintCodeButton", "debugCodeButton", "reviewCodeButton"].forEach(id => { $(id).disabled = false; });
+  try {
+    const work = await api(`/api/lab/exercises/${encodeURIComponent(exercise.id)}/work`);
+    if (selectedCodingExerciseId !== exercise.id) return;
+    $("codingEditor").value = work.code;
+    $("codingLabStatus").textContent = work.saved
+      ? `Loaded your saved ${exercise.language} work.`
+      : `Loaded the starter code for ${exercise.language}. Save your work to keep it in your TINA account.`;
+  } catch (error) {
+    $("codingLabStatus").textContent = `Could not load saved work: ${error.message}`;
+    $("codingEditor").value = exercise.starter_code;
+  }
+}
+
+async function openCodingLab() {
+  showScreen("codingLabView");
+  $("codingLabStatus").textContent = "Loading exercises...";
+  try {
+    const data = await api("/api/lab/exercises");
+    codingExercises = Array.isArray(data.exercises) ? data.exercises : [];
+    const select = $("codingLanguageFilter");
+    select.replaceChildren(new Option("All languages", "all"));
+    (data.languages || []).forEach(language => select.add(new Option(language, language)));
+    $("codingRunnerNote").textContent = data.runner?.reason || "No isolated runner is configured; code execution stays disabled.";
+    renderCodingExercises();
+    $("codingLabStatus").textContent = `${codingExercises.length} guided exercises available. Code execution is unavailable until an isolated runner is configured.`;
+    if (!codingExercises.some(exercise => exercise.id === selectedCodingExerciseId)) {
+      selectedCodingExerciseId = "";
+    }
+    await loadCodingExercise(selectedCodingExerciseId || codingExercises[0]?.id);
+  } catch (error) {
+    codingExercises = [];
+    $("codingExerciseList").replaceChildren();
+    $("codingLabStatus").textContent = `Unable to load programming exercises: ${error.message}`;
+  }
+}
+
+$("codingLanguageFilter").addEventListener("change", () => {
+  renderCodingExercises();
+  const visible = codingExercises.filter(exercise => $("codingLanguageFilter").value === "all" || exercise.language === $("codingLanguageFilter").value);
+  if (visible.length) loadCodingExercise(visible[0].id);
+});
+
+$("saveCodeButton").addEventListener("click", async () => {
+  if (!selectedCodingExerciseId) return;
+  try {
+    await api(`/api/lab/exercises/${encodeURIComponent(selectedCodingExerciseId)}/work`, {
+      method: "PUT",
+      body: JSON.stringify({ code: $("codingEditor").value })
+    });
+    $("codingLabStatus").textContent = "Your work is saved to your TINA account.";
+    toast("Programming work saved.");
+  } catch (error) {
+    $("codingLabStatus").textContent = `Could not save work: ${error.message}`;
+  }
+});
+
+async function askCodingCoach(action) {
+  if (!selectedCodingExerciseId || codingCoachBusy) return;
+  codingCoachBusy = true;
+  $("codingCoachReply").textContent = "TINA is preparing a programming hint...";
+  ["hintCodeButton", "debugCodeButton", "reviewCodeButton"].forEach(id => { $(id).disabled = true; });
+  try {
+    const result = await api("/api/lab/coach", {
+      method: "POST",
+      body: JSON.stringify({
+        exercise_id: selectedCodingExerciseId,
+        action,
+        code: $("codingEditor").value,
+        question: $("codingQuestion").value.trim()
+      })
+    });
+    $("codingCoachReply").textContent = result.reply;
+  } catch (error) {
+    $("codingCoachReply").textContent = error.message || "TINA’s coding coach is unavailable.";
+  } finally {
+    codingCoachBusy = false;
+    ["hintCodeButton", "debugCodeButton", "reviewCodeButton"].forEach(id => { $(id).disabled = !selectedCodingExerciseId; });
+  }
+}
+
+$("hintCodeButton").addEventListener("click", () => askCodingCoach("hint"));
+$("debugCodeButton").addEventListener("click", () => askCodingCoach("debug"));
+$("reviewCodeButton").addEventListener("click", () => askCodingCoach("review"));
+
+/* -------------------- PHYSICS AND CHEMISTRY LABS -------------------- */
+
+async function openLearningLabs() {
+  showScreen("learningLabsView");
+  if (!learningLabCatalog) await loadLearningLabCatalog();
+}
+
+async function loadLearningLabCatalog() {
+  $("learningLabsStatus").textContent = "Loading lab activities...";
+  try {
+    learningLabCatalog = await api("/api/labs/catalog");
+    const physicsSelect = $("physicsSimulation");
+    physicsSelect.replaceChildren();
+    learningLabCatalog.physics.forEach(item => physicsSelect.add(new Option(item.title, item.id)));
+    const reactionSelect = $("reactionSelect");
+    reactionSelect.replaceChildren();
+    learningLabCatalog.chemistry.reactions.forEach(item => reactionSelect.add(new Option(item.title, item.id)));
+    renderPhysicsFields();
+    renderReactionFields();
+    $("learningLabsStatus").textContent = "Physics simulations and Chemistry learning activities are ready.";
+  } catch (error) {
+    $("learningLabsStatus").textContent = `Unable to load lab activities: ${error.message}`;
+  }
+}
+
+function renderPhysicsFields() {
+  if (!learningLabCatalog) return;
+  const simulation = learningLabCatalog.physics.find(item => item.id === $("physicsSimulation").value) || learningLabCatalog.physics[0];
+  if (!simulation) return;
+  $("physicsTitle").textContent = simulation.title;
+  $("physicsDescription").textContent = simulation.description;
+  $("physicsFormula").textContent = `Model: ${simulation.formula}`;
+  const fields = $("physicsParameters");
+  fields.replaceChildren();
+  simulation.fields.forEach(field => {
+    const label = document.createElement("label");
+    label.className = "form-field";
+    const caption = document.createElement("span");
+    caption.textContent = field.label;
+    const input = document.createElement("input");
+    input.type = "number";
+    input.id = `physics-${field.id}`;
+    input.min = field.min;
+    input.max = field.max;
+    input.step = field.step;
+    input.value = field.default;
+    label.append(caption, input);
+    fields.appendChild(label);
+  });
+  lastPhysicsResult = null;
+  $("physicsResult").textContent = "Adjust values and run the simulation to see calculated results.";
+  $("markPhysicsExplored").disabled = true;
+  $("askTinaPhysics").disabled = true;
+}
+
+$("physicsSimulation").addEventListener("change", renderPhysicsFields);
+
+$("runPhysicsSimulation").addEventListener("click", async () => {
+  if (!learningLabCatalog) return;
+  const simulation = learningLabCatalog.physics.find(item => item.id === $("physicsSimulation").value);
+  const parameters = {};
+  for (const field of simulation.fields) {
+    const input = $(`physics-${field.id}`);
+    if (!input.value.trim()) {
+      $("physicsResult").textContent = `Enter a value for ${field.label}.`;
+      return;
+    }
+    parameters[field.id] = Number(input.value);
+  }
+  $("runPhysicsSimulation").disabled = true;
+  try {
+    const result = await api("/api/labs/physics/simulate", { method: "POST", body: JSON.stringify({ simulation_id: simulation.id, parameters }) });
+    lastPhysicsResult = { ...result, title: simulation.title };
+    const lines = [result.explanation, ...Object.entries(result.results).map(([key, value]) => `${key.replaceAll("_", " ")}: ${Number(value.toFixed(4))}`)];
+    $("physicsResult").textContent = lines.join("\n");
+    $("markPhysicsExplored").disabled = false;
+    $("askTinaPhysics").disabled = false;
+  } catch (error) {
+    lastPhysicsResult = null;
+    $("physicsResult").textContent = error.message || "The simulation could not be calculated.";
+  } finally {
+    $("runPhysicsSimulation").disabled = false;
+  }
+});
+
+$("markPhysicsExplored").addEventListener("click", async () => {
+  if (!lastPhysicsResult) return;
+  try {
+    await api("/api/labs/completions", { method: "POST", body: JSON.stringify({ module: "physics", activity_id: lastPhysicsResult.simulation_id }) });
+    toast("Physics simulation marked as explored.");
+    await refreshProgress();
+  } catch (error) {
+    toast(error.message || "Could not save lab progress.");
+  }
+});
+
+$("askTinaPhysics").addEventListener("click", () => {
+  if (!lastPhysicsResult) return;
+  ask(`Explain this Physics simulation result step by step. Simulation: ${lastPhysicsResult.title}. Formula: ${lastPhysicsResult.formula}. Parameters: ${JSON.stringify(lastPhysicsResult.parameters)}. Results: ${JSON.stringify(lastPhysicsResult.results)}.`);
+});
+
+function showChemistryMode(mode) {
+  const atom = mode === "atom";
+  $("atomExplorerPanel").hidden = !atom;
+  $("reactionBalancerPanel").hidden = atom;
+  $("atomModeButton").classList.toggle("active", atom);
+  $("balanceModeButton").classList.toggle("active", !atom);
+}
+
+$("atomModeButton").addEventListener("click", () => showChemistryMode("atom"));
+$("balanceModeButton").addEventListener("click", () => showChemistryMode("balance"));
+
+$("physicsTab").addEventListener("click", () => {
+  $("physicsLabPanel").hidden = false;
+  $("chemistryLabPanel").hidden = true;
+  $("physicsTab").classList.add("active");
+  $("chemistryTab").classList.remove("active");
+  $("physicsTab").setAttribute("aria-selected", "true");
+  $("chemistryTab").setAttribute("aria-selected", "false");
+});
+$("chemistryTab").addEventListener("click", () => {
+  $("physicsLabPanel").hidden = true;
+  $("chemistryLabPanel").hidden = false;
+  $("physicsTab").classList.remove("active");
+  $("chemistryTab").classList.add("active");
+  $("physicsTab").setAttribute("aria-selected", "false");
+  $("chemistryTab").setAttribute("aria-selected", "true");
+});
+
+function renderReactionFields() {
+  if (!learningLabCatalog) return;
+  const reaction = learningLabCatalog.chemistry.reactions.find(item => item.id === $("reactionSelect").value) || learningLabCatalog.chemistry.reactions[0];
+  if (!reaction) return;
+  const fields = $("reactionCoefficientFields");
+  fields.replaceChildren();
+  reaction.equation.forEach((compound, index) => {
+    if (index > 0) {
+      const operator = document.createElement("span");
+      operator.className = index === Math.ceil(reaction.equation.length / 2) ? "reaction-arrow" : "reaction-plus";
+      operator.textContent = operator.className === "reaction-arrow" ? "→" : "+";
+      fields.appendChild(operator);
+    }
+    const label = document.createElement("label");
+    label.className = "reaction-coefficient";
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "1";
+    input.max = "100";
+    input.step = "1";
+    input.id = `reaction-coefficient-${index}`;
+    input.setAttribute("aria-label", `Coefficient for ${compound}`);
+    const name = document.createElement("b");
+    name.textContent = compound;
+    label.append(input, name);
+    fields.appendChild(label);
+  });
+  lastReactionResult = null;
+  $("reactionResult").textContent = "Enter coefficients and check your answer.";
+  $("askTinaReaction").disabled = true;
+}
+
+$("reactionSelect").addEventListener("change", renderReactionFields);
+
+$("checkReactionButton").addEventListener("click", async () => {
+  const reaction = learningLabCatalog?.chemistry.reactions.find(item => item.id === $("reactionSelect").value);
+  if (!reaction) return;
+  const coefficients = reaction.equation.map((_, index) => $(`reaction-coefficient-${index}`).value.trim());
+  if (coefficients.some(value => !value)) {
+    $("reactionResult").textContent = "Enter a whole-number coefficient for every compound.";
+    return;
+  }
+  try {
+    const result = await api("/api/labs/chemistry/balance", { method: "POST", body: JSON.stringify({ reaction_id: reaction.id, coefficients: coefficients.map(Number) }) });
+    lastReactionResult = result.correct ? { ...result, title: reaction.title, equation: reaction.equation, coefficients } : null;
+    const atomNote = result.atoms_per_side ? ` Atom totals (left/right): ${Object.entries(result.atoms_per_side).map(([element, sides]) => `${element} ${sides.left}/${sides.right}`).join(", ")}.` : "";
+    $("reactionResult").textContent = result.feedback + atomNote;
+    $("askTinaReaction").disabled = !result.correct;
+    if (result.correct) {
+      toast("Equation balanced correctly.");
+      await refreshProgress();
+    }
+  } catch (error) {
+    lastReactionResult = null;
+    $("reactionResult").textContent = error.message || "Could not check this equation.";
+  }
+});
+
+$("askTinaReaction").addEventListener("click", () => {
+  if (!lastReactionResult) return;
+  ask(`Explain how to balance this equation and why these coefficients work: ${lastReactionResult.coefficients.join(" ")} ${lastReactionResult.equation.join(" + ")}.`);
+});
+
+$("exploreAtomButton").addEventListener("click", async () => {
+  const payload = {
+    protons: Number($("atomProtons").value),
+    neutrons: Number($("atomNeutrons").value),
+    electrons: Number($("atomElectrons").value)
+  };
+  if (["atomProtons", "atomNeutrons", "atomElectrons"].some(id => !$(id).value.trim())) {
+    $("atomResult").textContent = "Enter a whole-number count for each particle.";
+    return;
+  }
+  try {
+    lastAtomResult = await api("/api/labs/chemistry/atom", { method: "POST", body: JSON.stringify(payload) });
+    $("atomResult").textContent = `${lastAtomResult.element} · atomic number ${lastAtomResult.atomic_number} · mass number ${lastAtomResult.mass_number} · charge ${lastAtomResult.charge} (${lastAtomResult.classification}). ${lastAtomResult.explanation}`;
+    $("askTinaAtom").disabled = false;
+    toast("Atom model explored.");
+    await refreshProgress();
+  } catch (error) {
+    lastAtomResult = null;
+    $("atomResult").textContent = error.message || "Could not calculate this atom model.";
+  }
+});
+
+$("askTinaAtom").addEventListener("click", () => {
+  if (!lastAtomResult) return;
+  ask(`Explain this atomic structure model: ${JSON.stringify(lastAtomResult)}.`);
+});
 
 $("noteForm").addEventListener("submit", async event => {
   event.preventDefault();
@@ -1809,6 +2390,155 @@ function renderHomeSaves() {
   });
 }
 
+async function openAIStudio() {
+  showScreen("aiStudioView");
+  $("studioImageStatus").textContent = "Checking image provider...";
+  try {
+    const data = await api("/api/studio/status");
+    const image = data.image;
+    $("studioImageStatus").textContent = image.available
+      ? `${image.provider} image generation is connected. Limit: ${data.daily_image_limit} images per 24 hours.`
+      : image.reason;
+    $("generateStudioImage").disabled = !image.available;
+    $("studioVideoStatus").textContent = data.video.reason;
+  } catch (error) {
+    $("studioImageStatus").textContent = `Could not check provider: ${error.message}`;
+    $("studioVideoStatus").textContent = "Video provider status could not be checked.";
+  }
+}
+
+$("generateStudioImage").addEventListener("click", async () => {
+  const button = $("generateStudioImage");
+  button.disabled = true;
+  $("studioGenerationStatus").textContent = "Requesting image...";
+  $("studioImageResult").hidden = true;
+  try {
+    const data = await api("/api/studio/image", {
+      method: "POST", body: JSON.stringify({ prompt: $("studioImagePrompt").value })
+    });
+    $("studioGeneratedImage").src = data.image;
+    $("downloadStudioImage").href = data.image;
+    $("studioImageCaption").textContent = "Generated by the configured image provider. Review before sharing.";
+    $("studioImageResult").hidden = false;
+    $("studioGenerationStatus").textContent = `${data.remaining_today} image requests remain in the current 24-hour period.`;
+  } catch (error) {
+    $("studioGenerationStatus").textContent = error.message;
+  } finally {
+    await openAIStudio();
+  }
+});
+
+let savedHackathons = [];
+
+async function openHackathons() {
+  showScreen("hackathonsView");
+  await Promise.all([loadHackathonSources(), loadHackathons()]);
+}
+
+async function loadHackathonSources() {
+  const container = $("hackathonSources");
+  container.replaceChildren();
+  try {
+    const data = await api("/api/hackathons/sources");
+    data.sources.forEach(source => {
+      const card = document.createElement("article");
+      const link = document.createElement("a");
+      link.href = source.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = source.name;
+      const description = document.createElement("p");
+      description.textContent = source.description;
+      card.append(link, description);
+      container.append(card);
+    });
+  } catch (error) {
+    container.textContent = `Could not load official sources: ${error.message}`;
+  }
+}
+
+function renderHackathons() {
+  const container = $("hackathonList");
+  container.replaceChildren();
+  if (!savedHackathons.length) {
+    container.textContent = "No opportunities saved yet.";
+    return;
+  }
+  savedHackathons.forEach(item => {
+    const card = document.createElement("article");
+    card.className = "hackathon-card";
+    const heading = document.createElement("h4");
+    heading.textContent = item.title;
+    const link = document.createElement("a");
+    link.href = item.source_url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Open official event page";
+    const meta = document.createElement("p");
+    meta.textContent = item.deadline ? `Deadline noted: ${item.deadline}` : "No deadline recorded. Check the official event page.";
+    const statusLabel = document.createElement("label");
+    statusLabel.textContent = "Status ";
+    const status = document.createElement("select");
+    ["saved", "preparing", "submitted", "closed"].forEach(value => {
+      const option = document.createElement("option"); option.value = value; option.textContent = value;
+      option.selected = item.status === value; status.append(option);
+    });
+    statusLabel.append(status);
+    const checklist = document.createElement("div");
+    checklist.className = "hackathon-checklist";
+    const checks = Array.isArray(item.checklist) ? item.checklist : [];
+    checks.forEach((entry, index) => {
+      const label = document.createElement("label");
+      const box = document.createElement("input"); box.type = "checkbox"; box.checked = entry.done;
+      box.addEventListener("change", () => { checks[index].done = box.checked; });
+      label.append(box, document.createTextNode(entry.label)); checklist.append(label);
+    });
+    const draftLabel = document.createElement("label"); draftLabel.className = "form-field";
+    draftLabel.append(document.createTextNode("Application draft (saved only in TINA; nothing is submitted)"));
+    const draft = document.createElement("textarea"); draft.rows = 4; draft.maxLength = 4000; draft.value = item.draft || "";
+    draftLabel.append(draft);
+    const actions = document.createElement("div"); actions.className = "hackathon-card-actions";
+    const save = document.createElement("button"); save.type = "button"; save.className = "primary-btn"; save.textContent = "Save draft and checklist";
+    const message = document.createElement("span"); message.setAttribute("role", "status");
+    save.addEventListener("click", async () => {
+      save.disabled = true; message.textContent = "Saving...";
+      try {
+        const updated = await api(`/api/hackathons/${item.id}`, { method: "PUT", body: JSON.stringify({ checklist: checks, draft: draft.value, status: status.value }) });
+        savedHackathons = savedHackathons.map(value => value.id === item.id ? updated.hackathon : value);
+        renderHackathons();
+      } catch (error) { message.textContent = `Could not save: ${error.message}`; save.disabled = false; }
+    });
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "danger-btn"; remove.textContent = "Remove";
+    remove.addEventListener("click", async () => {
+      if (!confirm("Remove this saved opportunity and its draft?")) return;
+      try { await api(`/api/hackathons/${item.id}`, { method: "DELETE" }); await loadHackathons(); }
+      catch (error) { message.textContent = `Could not remove: ${error.message}`; }
+    });
+    actions.append(save, remove, message);
+    card.append(heading, link, meta, statusLabel, checklist, draftLabel, actions);
+    container.append(card);
+  });
+}
+
+async function loadHackathons() {
+  try { savedHackathons = (await api("/api/hackathons")).hackathons; renderHackathons(); }
+  catch (error) { $("hackathonList").textContent = `Could not load opportunities: ${error.message}`; }
+}
+
+$("hackathonForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const status = $("hackathonFormStatus"); status.textContent = "Saving...";
+  try {
+    await api("/api/hackathons", { method: "POST", body: JSON.stringify({
+      title: $("hackathonTitle").value, source_url: $("hackathonUrl").value,
+      deadline: $("hackathonDeadline").value, eligibility: $("hackathonEligibility").value,
+      theme: $("hackathonTheme").value, problem_statement: $("hackathonProblem").value
+    }) });
+    event.target.reset(); status.textContent = "Saved. Verify dates and eligibility on the official page.";
+    await loadHackathons();
+  } catch (error) { status.textContent = `Could not save: ${error.message}`; }
+});
+
 // Delegated navigation, roadmap and prompt buttons.
 document.addEventListener("click", event => {
   const voiceButton = event.target.closest("[data-voice-control]");
@@ -1855,6 +2585,12 @@ document.addEventListener("click", event => {
     return;
   }
 
+  const codingExerciseButton = event.target.closest("[data-code-exercise]");
+  if (codingExerciseButton) {
+    loadCodingExercise(codingExerciseButton.dataset.codeExercise);
+    return;
+  }
+
   const screenButton = event.target.closest("[data-screen]");
 
   if (screenButton) {
@@ -1866,6 +2602,14 @@ document.addEventListener("click", event => {
       openTracker();
     } else if (screen === "notesView") {
       openNotes();
+    } else if (screen === "codingLabView") {
+      openCodingLab();
+    } else if (screen === "learningLabsView") {
+      openLearningLabs();
+    } else if (screen === "aiStudioView") {
+      openAIStudio();
+    } else if (screen === "hackathonsView") {
+      openHackathons();
     } else {
       showScreen(screen);
     }

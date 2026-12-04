@@ -265,6 +265,22 @@ def export_user_data():
         "SELECT id, title, subject, body, created_at, updated_at FROM notes WHERE user_id = ? ORDER BY updated_at DESC",
         (uid,),
     ).fetchall()
+    progress_events = conn.execute(
+        "SELECT item_id, completed, occurred_at FROM progress_events WHERE user_id = ? ORDER BY occurred_at",
+        (uid,),
+    ).fetchall()
+    coding_work = conn.execute(
+        "SELECT exercise_id, language, code, updated_at FROM coding_work WHERE user_id = ? ORDER BY updated_at DESC",
+        (uid,),
+    ).fetchall()
+    lab_completions = conn.execute(
+        "SELECT module, activity_id, completed_at FROM lab_completions WHERE user_id = ? ORDER BY completed_at DESC",
+        (uid,),
+    ).fetchall()
+    hackathons = conn.execute(
+        "SELECT id, title, source_url, deadline, eligibility, theme, problem_statement, draft, checklist, status, created_at, updated_at FROM hackathons WHERE user_id = ? ORDER BY updated_at DESC",
+        (uid,),
+    ).fetchall()
     settings = _get_user_settings(conn, uid)
 
     parsed_chats = []
@@ -288,6 +304,10 @@ def export_user_data():
         "chats": parsed_chats,
         "notes": [dict(row) for row in notes],
         "progress": [dict(r) for r in progress],
+        "progress_events": [dict(row) for row in progress_events],
+        "coding_work": [dict(row) for row in coding_work],
+        "lab_completions": [dict(row) for row in lab_completions],
+        "hackathons": [dict(row) for row in hackathons],
     }
 
     log_audit(uid, "data_exported")
@@ -306,6 +326,11 @@ def delete_account():
     conn = get_db()
 
     conn.execute("DELETE FROM progress WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM progress_events WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM coding_work WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM lab_completions WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM hackathons WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM image_generation_usage WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM chats WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM notes WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM user_settings WHERE user_id = ?", (uid,))
