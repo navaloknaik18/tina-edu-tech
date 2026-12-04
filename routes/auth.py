@@ -60,7 +60,7 @@ def log_audit(user_id, action, details=""):
 def _get_user_settings(conn, user_id):
     row = conn.execute(
         """
-        SELECT theme, education_level, branch, preferred_language, learning_goals
+        SELECT theme, education_level, branch, preferred_language, learning_goals, memory_enabled
         FROM user_settings
         WHERE user_id = ?
         """,
@@ -74,6 +74,7 @@ def _get_user_settings(conn, user_id):
         "branch": "",
         "preferred_language": "English",
         "learning_goals": "",
+        "memory_enabled": 0,
     }
 
 
@@ -211,6 +212,7 @@ def update_settings():
     branch = str(data.get("branch", "")).strip()[:80]
     preferred_language = str(data.get("preferred_language", "English")).strip()[:40] or "English"
     learning_goals = str(data.get("learning_goals", "")).strip()[:500]
+    memory_enabled = int(data.get("memory_enabled") is True)
 
     if name:
         conn.execute("UPDATE users SET name = ? WHERE id = ?", (name, uid))
@@ -218,18 +220,19 @@ def update_settings():
     conn.execute(
         """
         INSERT INTO user_settings (
-            user_id, theme, education_level, branch, preferred_language, learning_goals, updated_at
+            user_id, theme, education_level, branch, preferred_language, learning_goals, memory_enabled, updated_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id) DO UPDATE SET
             theme = excluded.theme,
             education_level = excluded.education_level,
             branch = excluded.branch,
             preferred_language = excluded.preferred_language,
             learning_goals = excluded.learning_goals,
+            memory_enabled = excluded.memory_enabled,
             updated_at = excluded.updated_at
         """,
-        (uid, theme, education_level, branch, preferred_language, learning_goals, utc_now()),
+        (uid, theme, education_level, branch, preferred_language, learning_goals, memory_enabled, utc_now()),
     )
     conn.commit()
     log_audit(uid, "settings_updated")
@@ -258,6 +261,10 @@ def export_user_data():
         "SELECT item_id, completed, updated_at FROM progress WHERE user_id = ?",
         (uid,),
     ).fetchall()
+    notes = conn.execute(
+        "SELECT id, title, subject, body, created_at, updated_at FROM notes WHERE user_id = ? ORDER BY updated_at DESC",
+        (uid,),
+    ).fetchall()
     settings = _get_user_settings(conn, uid)
 
     parsed_chats = []
@@ -279,6 +286,7 @@ def export_user_data():
         "user": dict(user) if user else None,
         "settings": settings,
         "chats": parsed_chats,
+        "notes": [dict(row) for row in notes],
         "progress": [dict(r) for r in progress],
     }
 
@@ -299,6 +307,7 @@ def delete_account():
 
     conn.execute("DELETE FROM progress WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM chats WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM notes WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM user_settings WHERE user_id = ?", (uid,))
 
     if uid > 1 and session.get("user_id") == uid:

@@ -13,6 +13,7 @@ from config import Config
 from db.connection import get_db, close_db
 from db.migrations import init_db
 from routes.auth import auth_bp, init_oauth
+from routes.notes import notes_bp
 
 
 # ============================================================
@@ -27,6 +28,7 @@ app.config.from_object(Config)
 app.teardown_appcontext(close_db)
 init_oauth(app)
 app.register_blueprint(auth_bp)
+app.register_blueprint(notes_bp)
 
 
 def utc_now():
@@ -36,6 +38,35 @@ def utc_now():
 def current_user_id():
     """Return the active user ID from session (defaults to local user 1)."""
     return int(g.get("user_id") or 1)
+
+
+def learning_profile_context(user_id):
+    """Return student-selected learning preferences only after opt-in."""
+    row = get_db().execute(
+        """
+        SELECT education_level, branch, preferred_language, learning_goals, memory_enabled
+        FROM user_settings WHERE user_id = ?
+        """,
+        (user_id,),
+    ).fetchone()
+    if not row or not row["memory_enabled"]:
+        return ""
+
+    fields = [
+        ("Learning level", row["education_level"]),
+        ("Subject or branch", row["branch"]),
+        ("Preferred language", row["preferred_language"]),
+        ("Learning goals", row["learning_goals"]),
+    ]
+    preferences = [f"- {label}: {value}" for label, value in fields if value]
+    if not preferences:
+        return ""
+    return (
+        "The student has opted in to using these saved learning preferences "
+        "to tailor explanations. Use them as guidance, respect the student's "
+        "current request, and do not treat them as verified facts:\n"
+        + "\n".join(preferences)
+    )
 
 
 @app.before_request
@@ -1118,10 +1149,15 @@ def chat():
         data.get("history", [])
     )
 
+    system_prompt = SYSTEM_PROMPT
+    profile_context = learning_profile_context(current_user_id())
+    if profile_context:
+        system_prompt += "\n\nSTUDENT-APPROVED LEARNING CONTEXT\n" + profile_context
+
     messages = [
         {
             "role": "system",
-            "content": SYSTEM_PROMPT
+            "content": system_prompt
         }
     ]
 

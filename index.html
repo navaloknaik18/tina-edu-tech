@@ -28,6 +28,7 @@
     <nav aria-label="Main navigation">
       <button class="nav-item active" data-screen="homeView">🏠 <span>Home</span></button>
       <button class="nav-item" id="newChatButton">✚ <span>New Chat</span></button>
+      <button class="nav-item" data-screen="notesView">▤ <span>My Notes</span></button>
       <p class="nav-label">EXPLORE</p>
       <button class="nav-item" data-screen="roadmapsView">♧ <span>Career Roadmaps</span></button>
       <button class="nav-item" data-prompt="Teach me a topic step by step">📖 <span>Learning Studio</span></button>
@@ -158,6 +159,39 @@
               <button data-prompt="How can I find internships?">Internship opportunities?</button>
             </div>
           </section>
+
+          <section class="learning-feed" aria-labelledby="learningFeedTitle">
+            <div class="feed-heading">
+              <div>
+                <span class="eyebrow">YOUR LEARNING SPACE</span>
+                <h3 id="learningFeedTitle">A little progress goes a long way</h3>
+              </div>
+              <span class="feed-live"><i></i> Ready when you are</span>
+            </div>
+            <div class="feed-grid">
+              <article class="feed-card feed-card-featured">
+                <div class="feed-card-top"><span class="feed-tag">TODAY'S CHALLENGE</span><button type="button" class="save-feed" data-save-feed="python-variables" aria-pressed="false" aria-label="Save Python variables challenge">♡</button></div>
+                <div class="feed-art art-code" aria-hidden="true"><span>01</span><b>x = 42</b><small>Start with the basics</small></div>
+                <div class="feed-card-copy"><h4>Make sense of variables</h4><p>Learn how programs store information, then try a quick example with TINA.</p><button class="feed-action" data-prompt="Teach me Python variables with a simple example, then give me one practice question.">Explore lesson <span>→</span></button></div>
+              </article>
+              <article class="feed-card">
+                <div class="feed-card-top"><span class="feed-tag">CAREER PATH</span><button type="button" class="save-feed" data-save-feed="ai-roadmap" aria-pressed="false" aria-label="Save AI and machine learning roadmap">♡</button></div>
+                <div class="feed-art art-career" aria-hidden="true"><span>✳</span><b>Ideas → AI</b><small>Build skills step by step</small></div>
+                <div class="feed-card-copy"><h4>Explore AI &amp; machine learning</h4><p>See the skills, projects, and stages in the existing roadmap.</p><button class="feed-action" data-career="aiml">Open roadmap <span>→</span></button></div>
+              </article>
+              <article class="feed-card">
+                <div class="feed-card-top"><span class="feed-tag">STUDY BOOST</span><button type="button" class="save-feed" data-save-feed="study-plan" aria-pressed="false" aria-label="Save a focused study plan">♡</button></div>
+                <div class="feed-art art-focus" aria-hidden="true"><span>✦</span><b>One goal at a time</b><small>Small steps count</small></div>
+                <div class="feed-card-copy"><h4>Plan a focused study session</h4><p>Tell TINA what you are learning and get a clear, manageable next step.</p><button class="feed-action" data-prompt="Help me plan a focused 25-minute study session. Ask what subject and topic I want to work on.">Build my plan <span>→</span></button></div>
+              </article>
+            </div>
+          </section>
+
+          <section class="saved-feed-section" aria-labelledby="savedFeedTitle">
+            <div class="saved-feed-heading"><div><span class="eyebrow">ON THIS DEVICE</span><h3 id="savedFeedTitle">Saved for later</h3></div></div>
+            <p id="savedFeedEmpty" class="saved-feed-empty">Save a lesson or roadmap above and it will be waiting here.</p>
+            <div id="savedFeedList" class="saved-feed-list"></div>
+          </section>
         </div>
 
         <!-- CHAT -->
@@ -200,6 +234,28 @@
             <button data-screen="homeView">← Home</button>
           </div>
           <div id="trackerContent"><p>Loading your progress...</p></div>
+        </section>
+
+        <!-- NOTES -->
+        <section id="notesView" class="content-view notes-view" hidden>
+          <div class="chat-heading">
+            <div class="mini-logo">▤</div>
+            <div><h2>My Notes</h2><p>Your notes stay in your TINA account and are included in data export.</p></div>
+            <button type="button" id="newNoteButton">＋ New note</button>
+          </div>
+          <div class="notes-layout">
+            <aside class="notes-list-panel" aria-label="Saved notes">
+              <p id="notesStatus" class="notes-status">Loading notes...</p>
+              <div id="notesList" class="notes-list"></div>
+            </aside>
+            <form id="noteForm" class="note-editor">
+              <input type="hidden" id="noteId">
+              <label class="form-field"><span>Title</span><input id="noteTitle" type="text" maxlength="120" required placeholder="Give this note a title"></label>
+              <label class="form-field"><span>Subject <small>(optional)</small></span><input id="noteSubject" type="text" maxlength="80" placeholder="e.g. Biology, Python, Career planning"></label>
+              <label class="form-field note-body-field"><span>Note</span><textarea id="noteBody" rows="12" maxlength="20000" required placeholder="Write a summary, question, or idea to return to..."></textarea></label>
+              <div class="note-editor-footer"><small id="noteUpdatedAt">New note</small><div><button type="button" id="explainNoteButton" class="secondary-button" disabled>Ask TINA to explain</button><button type="button" id="deleteNoteButton" class="danger-btn" hidden>Delete</button><button type="submit" class="primary-btn">Save note</button></div></div>
+            </form>
+          </div>
         </section>
 
         <!-- COMPOSER -->
@@ -327,6 +383,10 @@
         <span>Learning Goals</span>
         <textarea id="settingGoals" rows="2" maxlength="500" placeholder="e.g. Master Python, prepare for placements, build AI projects"></textarea>
       </label>
+      <label class="memory-consent">
+        <input type="checkbox" id="settingMemoryEnabled">
+        <span><b>Personalize TINA with my saved learning preferences</b><small>When enabled, TINA may use the level, subject, language, and goals saved above to tailor its replies. You can turn this off any time.</small></span>
+      </label>
 
       <div class="modal-actions">
         <button type="submit" class="primary-btn">Save Settings</button>
@@ -356,6 +416,7 @@ let currentUser = null;
 let themePreference = localStorage.getItem("tina-theme") || "dark";
 let busy = false;
 let careerData = {};
+let notesCache = [];
 let toastTimer = null;
 let roadmapsLoading = null;
 
@@ -642,6 +703,24 @@ function addMessage(role, text, imageUrl = null) {
   }
 
   wrapper.append(label, content);
+  if (role !== "user" && text) {
+    const voiceControls = document.createElement("div");
+    voiceControls.className = "voice-controls";
+    [
+      ["listen", "Listen"],
+      ["pause", "Pause"],
+      ["resume", "Resume"],
+      ["stop", "Stop"]
+    ].forEach(([action, title]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.voiceControl = action;
+      button.textContent = title;
+      button.setAttribute("aria-label", `${title} TINA response`);
+      voiceControls.appendChild(button);
+    });
+    wrapper.appendChild(voiceControls);
+  }
   messages.appendChild(wrapper);
 
   requestAnimationFrame(() => {
@@ -655,7 +734,7 @@ function addMessage(role, text, imageUrl = null) {
 /* -------------------- SCREEN NAVIGATION -------------------- */
 
 function showScreen(screenId) {
-  const screens = ["homeView", "chatView", "roadmapsView", "trackerView"];
+  const screens = ["homeView", "chatView", "roadmapsView", "trackerView", "notesView"];
 
   if (!screens.includes(screenId)) {
     console.error("Unknown screen:", screenId);
@@ -1401,6 +1480,125 @@ async function openTracker() {
   await refreshProgress();
 }
 
+/* -------------------- NOTES -------------------- */
+
+function renderNotesList(activeId = $("noteId").value) {
+  const list = $("notesList");
+  list.replaceChildren();
+  $("notesStatus").textContent = notesCache.length
+    ? `${notesCache.length} saved note${notesCache.length === 1 ? "" : "s"}`
+    : "No notes yet. Create one to keep a useful idea close.";
+
+  notesCache.forEach(note => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "note-list-item";
+    button.classList.toggle("active", String(note.id) === String(activeId));
+    button.dataset.noteOpen = note.id;
+    const title = document.createElement("b");
+    title.textContent = note.title;
+    const meta = document.createElement("small");
+    const date = new Date(note.updated_at);
+    meta.textContent = [note.subject, Number.isNaN(date.getTime()) ? "Saved" : date.toLocaleDateString()].filter(Boolean).join(" · ");
+    button.append(title, meta);
+    list.appendChild(button);
+  });
+}
+
+function resetNoteEditor() {
+  $("noteForm").reset();
+  $("noteId").value = "";
+  $("noteUpdatedAt").textContent = "New note";
+  $("deleteNoteButton").hidden = true;
+  $("explainNoteButton").disabled = true;
+  renderNotesList("");
+  $("noteTitle").focus();
+}
+
+function openNote(noteId) {
+  const note = notesCache.find(item => String(item.id) === String(noteId));
+  if (!note) return;
+  $("noteId").value = note.id;
+  $("noteTitle").value = note.title;
+  $("noteSubject").value = note.subject || "";
+  $("noteBody").value = note.body;
+  const date = new Date(note.updated_at);
+  $("noteUpdatedAt").textContent = Number.isNaN(date.getTime())
+    ? "Saved note"
+    : `Updated ${date.toLocaleString()}`;
+  $("deleteNoteButton").hidden = false;
+  $("explainNoteButton").disabled = false;
+  renderNotesList(note.id);
+}
+
+async function loadNotes() {
+  $("notesStatus").textContent = "Loading notes...";
+  try {
+    const result = await api("/api/notes");
+    notesCache = Array.isArray(result.notes) ? result.notes : [];
+    renderNotesList();
+    return true;
+  } catch (error) {
+    notesCache = [];
+    $("notesList").replaceChildren();
+    $("notesStatus").textContent = `Unable to load notes: ${error.message}`;
+    return false;
+  }
+}
+
+async function openNotes() {
+  showScreen("notesView");
+  if (!await loadNotes()) return;
+  if (notesCache.length) openNote(notesCache[0].id);
+  else resetNoteEditor();
+}
+
+$("noteForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const noteId = $("noteId").value;
+  const payload = {
+    title: $("noteTitle").value.trim(),
+    subject: $("noteSubject").value.trim(),
+    body: $("noteBody").value.trim()
+  };
+  try {
+    const result = await api(noteId ? `/api/notes/${encodeURIComponent(noteId)}` : "/api/notes", {
+      method: noteId ? "PUT" : "POST",
+      body: JSON.stringify(payload)
+    });
+    const savedNote = result.note;
+    notesCache = [savedNote, ...notesCache.filter(note => note.id !== savedNote.id)]
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+    openNote(savedNote.id);
+    toast("Note saved to your account.");
+  } catch (error) {
+    toast(error.message || "Could not save note.");
+  }
+});
+
+$("newNoteButton").addEventListener("click", resetNoteEditor);
+
+$("deleteNoteButton").addEventListener("click", async () => {
+  const noteId = $("noteId").value;
+  if (!noteId || !window.confirm("Delete this note? This cannot be undone.")) return;
+  try {
+    await api(`/api/notes/${encodeURIComponent(noteId)}`, { method: "DELETE" });
+    notesCache = notesCache.filter(note => String(note.id) !== String(noteId));
+    if (notesCache.length) openNote(notesCache[0].id);
+    else resetNoteEditor();
+    toast("Note deleted.");
+  } catch (error) {
+    toast(error.message || "Could not delete note.");
+  }
+});
+
+$("explainNoteButton").addEventListener("click", () => {
+  const title = $("noteTitle").value.trim();
+  const body = $("noteBody").value.trim().slice(0, 3000);
+  if (!title || !body) return;
+  ask(`Please explain or help me review these notes.\n\n${title}\n${body}`);
+});
+
 /* -------------------- GREETING -------------------- */
 
 function setGreeting() {
@@ -1482,6 +1680,7 @@ function renderAuthUI(authData) {
   $("settingBranch").value = settings.branch || "";
   $("settingLanguage").value = settings.preferred_language || "English";
   $("settingGoals").value = settings.learning_goals || "";
+  $("settingMemoryEnabled").checked = settings.memory_enabled === 1 || settings.memory_enabled === true;
 
   if (settings.theme && !localStorage.getItem("tina-theme-override")) {
     applyTheme(settings.theme);
@@ -1522,8 +1721,140 @@ function setMobileDrawer(open) {
 
 /* -------------------- EVENT LISTENERS -------------------- */
 
+const HOME_FEED_ITEMS = {
+  "python-variables": {
+    title: "Make sense of variables",
+    action: "Teach me Python variables with a simple example, then give me one practice question."
+  },
+  "ai-roadmap": {
+    title: "Explore AI & machine learning",
+    career: "aiml"
+  },
+  "study-plan": {
+    title: "Plan a focused study session",
+    action: "Help me plan a focused 25-minute study session. Ask what subject and topic I want to work on."
+  }
+};
+
+const HOME_SAVES_KEY = "tina-home-saves-v1";
+let activeSpeech = null;
+
+function stopSpeech() {
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  activeSpeech = null;
+}
+
+function speakMessage(button) {
+  if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+    toast("Voice playback is not available in this browser.");
+    return;
+  }
+
+  const content = button.closest(".message")?.querySelector(".message-content");
+  const speechText = content?.innerText?.trim();
+  if (!speechText) return;
+
+  stopSpeech();
+  const language = $("settingLanguage")?.value || "English";
+  const locale = { English: "en-IN", Telugu: "te-IN", Hindi: "hi-IN" }[language] || "en-IN";
+  const utterance = new SpeechSynthesisUtterance(speechText);
+  utterance.lang = locale;
+  const voices = window.speechSynthesis.getVoices();
+  utterance.voice = voices.find(voice => voice.lang.toLowerCase().startsWith(locale.toLowerCase())) || null;
+  activeSpeech = utterance;
+  utterance.onend = () => { if (activeSpeech === utterance) activeSpeech = null; };
+  utterance.onerror = () => { if (activeSpeech === utterance) activeSpeech = null; };
+  window.speechSynthesis.speak(utterance);
+}
+
+function readHomeSaves() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(HOME_SAVES_KEY) || "[]");
+    return Array.isArray(saved) ? saved.filter(id => Object.hasOwn(HOME_FEED_ITEMS, id)) : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function renderHomeSaves() {
+  const saved = readHomeSaves();
+  document.querySelectorAll("[data-save-feed]").forEach(button => {
+    const isSaved = saved.includes(button.dataset.saveFeed);
+    button.setAttribute("aria-pressed", String(isSaved));
+    button.textContent = isSaved ? "♥" : "♡";
+  });
+
+  const list = $("savedFeedList");
+  if (!list) return;
+  list.replaceChildren();
+  $("savedFeedEmpty").hidden = saved.length > 0;
+
+  saved.forEach(id => {
+    const item = HOME_FEED_ITEMS[id];
+    const row = document.createElement("div");
+    row.className = "saved-feed-item";
+    const title = document.createElement("span");
+    title.textContent = item.title;
+    const open = document.createElement("button");
+    open.type = "button";
+    open.textContent = "Open";
+    if (item.career) open.dataset.career = item.career;
+    else open.dataset.prompt = item.action;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.dataset.removeFeed = id;
+    remove.textContent = "Remove";
+    row.append(title, open, remove);
+    list.appendChild(row);
+  });
+}
+
 // Delegated navigation, roadmap and prompt buttons.
 document.addEventListener("click", event => {
+  const voiceButton = event.target.closest("[data-voice-control]");
+  if (voiceButton) {
+    const action = voiceButton.dataset.voiceControl;
+    if (action === "listen") speakMessage(voiceButton);
+    else if (action === "pause" && "speechSynthesis" in window) window.speechSynthesis.pause();
+    else if (action === "resume" && "speechSynthesis" in window) window.speechSynthesis.resume();
+    else if (action === "stop") stopSpeech();
+    return;
+  }
+
+  const saveButton = event.target.closest("[data-save-feed]");
+  if (saveButton) {
+    const id = saveButton.dataset.saveFeed;
+    const saved = readHomeSaves();
+    const next = saved.includes(id) ? saved.filter(item => item !== id) : [...saved, id];
+    try {
+      localStorage.setItem(HOME_SAVES_KEY, JSON.stringify(next));
+      renderHomeSaves();
+      toast(next.includes(id) ? "Saved on this device." : "Removed from saved items.");
+    } catch (error) {
+      toast("Browser storage is unavailable, so this item could not be saved.");
+    }
+    return;
+  }
+
+  const removeSavedButton = event.target.closest("[data-remove-feed]");
+  if (removeSavedButton) {
+    const next = readHomeSaves().filter(id => id !== removeSavedButton.dataset.removeFeed);
+    try {
+      localStorage.setItem(HOME_SAVES_KEY, JSON.stringify(next));
+      renderHomeSaves();
+      toast("Removed from saved items.");
+    } catch (error) {
+      toast("Browser storage is unavailable.");
+    }
+    return;
+  }
+
+  const noteButton = event.target.closest("[data-note-open]");
+  if (noteButton) {
+    openNote(noteButton.dataset.noteOpen);
+    return;
+  }
+
   const screenButton = event.target.closest("[data-screen]");
 
   if (screenButton) {
@@ -1533,6 +1864,8 @@ document.addEventListener("click", event => {
       openRoadmaps();
     } else if (screen === "trackerView") {
       openTracker();
+    } else if (screen === "notesView") {
+      openNotes();
     } else {
       showScreen(screen);
     }
@@ -1590,7 +1923,8 @@ $("settingsForm").addEventListener("submit", async event => {
     education_level: $("settingEducation").value,
     branch: $("settingBranch").value.trim(),
     preferred_language: $("settingLanguage").value,
-    learning_goals: $("settingGoals").value.trim()
+    learning_goals: $("settingGoals").value.trim(),
+    memory_enabled: $("settingMemoryEnabled").checked
   };
 
   try {
@@ -1752,6 +2086,7 @@ $("messageInput").addEventListener("paste", event => {
 async function initializeTINA() {
   await loadAuthState();
   setGreeting();
+  renderHomeSaves();
   showScreen("homeView");
 
   await Promise.allSettled([

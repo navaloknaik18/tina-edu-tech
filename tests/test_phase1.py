@@ -17,6 +17,10 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(tina_app, "DB_PATH", test_db)
 
     with tina_app.app.test_client() as test_client:
+        # Mirror the browser startup flow: fetch a session CSRF token before
+        # sending API writes, then include it in subsequent requests.
+        csrf_token = test_client.get("/api/auth/me").get_json()["csrf_token"]
+        test_client.environ_base["HTTP_X_CSRF_TOKEN"] = csrf_token
         yield test_client
 
 
@@ -142,3 +146,79 @@ def test_solve_image_validation(client):
         content_type="multipart/form-data",
     )
     assert res_bad_img.status_code in (400, 503)
+
+
+def test_notes_crud_and_validation(client):
+    missing_title = client.post(
+        "/api/notes",
+        data=json.dumps({"title": " ", "body": "Note text"}),
+        content_type="application/json",
+    )
+    assert missing_title.status_code == 400
+
+    create = client.post(
+        "/api/notes",
+        data=json.dumps({"title": "Cell structure", "subject": "Biology", "body": "Cells are the basic units of life."}),
+        content_type="application/json",
+    )
+    assert create.status_code == 201
+    note = create.get_json()["note"]
+    note_id = note["id"]
+    assert note["subject"] == "Biology"
+
+    listed = client.get("/api/notes").get_json()["notes"]
+    assert len(listed) == 1
+
+    updated = client.put(
+        f"/api/notes/{note_id}",
+        data=json.dumps({"title": "Cell structure review", "subject": "Biology", "body": "Review the cell parts and their roles."}),
+        content_type="application/json",
+    )
+    assert updated.status_code == 200
+    assert updated.get_json()["note"]["title"] == "Cell structure review"
+
+    exported = client.get("/api/auth/export").get_json()
+    assert len(exported["notes"]) == 1
+
+    assert client.delete(f"/api/notes/{note_id}").status_code == 200
+    assert client.get(f"/api/notes/{note_id}").status_code == 404
+
+
+def test_notes_writes_require_csrf(client):
+    response = client.post(
+        "/api/notes",
+        data=json.dumps({"title": "Note", "body": "Text"}),
+        content_type="application/json",
+        headers={"X-CSRF-Token": "wrong-token"},
+    )
+    assert response.status_code == 403
+
+
+def test_learning_profile_is_only_used_after_opt_in(client):
+    settings = client.get("/api/auth/me").get_json()["settings"]
+    assert settings["memory_enabled"] == 0
+    assert tina_app.learning_profile_context(1) == ""
+
+    saved = client.put(
+        "/api/auth/settings",
+        data=json.dumps({
+            "education_level": "Intermediate",
+            "branch": "Biology",
+            "preferred_language": "Telugu",
+            "learning_goals": "Understand cell division",
+            "memory_enabled": True,
+        }),
+        content_type="application/json",
+    )
+    assert saved.status_code == 200
+    assert saved.get_json()["settings"]["memory_enabled"] == 1
+    context = tina_app.learning_profile_context(1)
+    assert "Biology" in context
+    assert "Understand cell division" in context
+
+    client.put(
+        "/api/auth/settings",
+        data=json.dumps({"memory_enabled": False}),
+        content_type="application/json",
+    )
+    assert tina_app.learning_profile_context(1) == ""
