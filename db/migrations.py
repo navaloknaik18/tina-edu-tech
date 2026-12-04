@@ -55,6 +55,7 @@ def init_db(db_path):
                 branch TEXT NOT NULL DEFAULT '',
                 preferred_language TEXT NOT NULL DEFAULT 'English',
                 learning_goals TEXT NOT NULL DEFAULT '',
+                memory_enabled INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
@@ -64,6 +65,64 @@ def init_db(db_path):
                 action TEXT NOT NULL,
                 details TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS notes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL DEFAULT 1,
+                title TEXT NOT NULL,
+                subject TEXT NOT NULL DEFAULT '',
+                body TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS progress_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                item_id TEXT NOT NULL,
+                completed INTEGER NOT NULL,
+                occurred_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS coding_work (
+                user_id INTEGER NOT NULL,
+                exercise_id TEXT NOT NULL,
+                language TEXT NOT NULL,
+                code TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, exercise_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS lab_completions (
+                user_id INTEGER NOT NULL,
+                module TEXT NOT NULL,
+                activity_id TEXT NOT NULL,
+                completed_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, module, activity_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS image_generation_usage (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                occurred_at TEXT NOT NULL,
+                succeeded INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS hackathons (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                source_url TEXT NOT NULL,
+                deadline TEXT NOT NULL DEFAULT '',
+                eligibility TEXT NOT NULL DEFAULT '',
+                theme TEXT NOT NULL DEFAULT '',
+                problem_statement TEXT NOT NULL DEFAULT '',
+                draft TEXT NOT NULL DEFAULT '',
+                checklist TEXT NOT NULL DEFAULT '[]',
+                status TEXT NOT NULL DEFAULT 'saved',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
             );
         """)
 
@@ -80,6 +139,10 @@ def init_db(db_path):
         chat_cols = _table_columns(connection, "chats")
         if "user_id" not in chat_cols:
             connection.execute("ALTER TABLE chats ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1")
+
+        settings_cols = _table_columns(connection, "user_settings")
+        if "memory_enabled" not in settings_cols:
+            connection.execute("ALTER TABLE user_settings ADD COLUMN memory_enabled INTEGER NOT NULL DEFAULT 0")
 
         # Ensure default local user (id=1) exists for local single-user mode
         existing_local = connection.execute("SELECT id FROM users WHERE id = 1").fetchone()
@@ -98,6 +161,24 @@ def init_db(db_path):
 
             CREATE INDEX IF NOT EXISTS idx_progress_user
             ON progress(user_id);
+
+            CREATE INDEX IF NOT EXISTS idx_notes_user_updated
+            ON notes(user_id, updated_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_progress_events_user_date
+            ON progress_events(user_id, occurred_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_work_user_updated
+            ON coding_work(user_id, updated_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_lab_completions_user_date
+            ON lab_completions(user_id, completed_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_hackathons_user_updated
+            ON hackathons(user_id, updated_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_image_usage_user_date
+            ON image_generation_usage(user_id, occurred_at DESC);
         """)
 
         connection.commit()

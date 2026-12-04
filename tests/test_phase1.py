@@ -17,6 +17,10 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(tina_app, "DB_PATH", test_db)
 
     with tina_app.app.test_client() as test_client:
+        # Mirror the browser startup flow: fetch a session CSRF token before
+        # sending API writes, then include it in subsequent requests.
+        csrf_token = test_client.get("/api/auth/me").get_json()["csrf_token"]
+        test_client.environ_base["HTTP_X_CSRF_TOKEN"] = csrf_token
         yield test_client
 
 
@@ -74,6 +78,189 @@ def test_progress_percentage_uses_total_tasks(client):
         content_type="application/json",
     )
     assert res_bad.status_code == 404
+
+
+def test_progress_activity_records_real_state_changes(client):
+    initial = client.get("/api/progress").get_json()
+    assert len(initial["activity"]["week"]) == 7
+    assert initial["activity"]["weekly_completions"] == 0
+    assert initial["activity"]["monthly_completions"] == 0
+
+    payload = json.dumps({"completed": True})
+    assert client.put("/api/progress/aiml-step-0-topic-0", data=payload, content_type="application/json").status_code == 200
+    # Repeating the current state is not another completion event.
+    assert client.put("/api/progress/aiml-step-0-topic-0", data=payload, content_type="application/json").status_code == 200
+    # Unchecking updates current state but does not erase the completed event.
+    assert client.put(
+        "/api/progress/aiml-step-0-topic-0",
+        data=json.dumps({"completed": False}),
+        content_type="application/json",
+    ).status_code == 200
+
+    summary = client.get("/api/progress").get_json()
+    assert summary["completed"] == 0
+    assert summary["activity"]["weekly_completions"] == 1
+    assert summary["activity"]["monthly_completions"] == 1
+    assert sum(day["completions"] for day in summary["activity"]["week"]) == 1
+    assert summary["activity"]["tracking_since"]
+
+    export = client.get("/api/auth/export").get_json()
+    assert len(export["progress_events"]) == 2
+
+
+def test_progress_activity_is_user_scoped(client):
+    with client.session_transaction() as session:
+        session["user_id"] = 2
+    response = client.put(
+        "/api/progress/fullstack-step-0-topic-0",
+        data=json.dumps({"completed": True}),
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    assert response.get_json()["progress"]["activity"]["weekly_completions"] == 1
+
+    with client.session_transaction() as session:
+        session.pop("user_id", None)
+    local_summary = client.get("/api/progress").get_json()
+    assert local_summary["completed"] == 0
+    assert local_summary["activity"]["weekly_completions"] == 0
+
+
+def test_coding_lab_lists_exercises_and_disables_runner(client):
+    response = client.get("/api/lab/exercises")
+    assert response.status_code == 200
+    data = response.get_json()
+    assert len(data["exercises"]) >= 5
+    assert {"Python", "C", "C++", "JavaScript", "HTML/CSS"}.issubset(set(data["languages"]))
+    assert data["runner"]["available"] is False
+    assert "Flask server" in data["runner"]["reason"]
+
+
+def test_coding_work_is_persisted_and_user_scoped(client):
+    exercise_id = "python-square"
+    code = "def square(number):\n    return number * number"
+    saved = client.put(
+        f"/api/lab/exercises/{exercise_id}/work",
+        data=json.dumps({"code": code}),
+        content_type="application/json",
+    )
+    assert saved.status_code == 200
+    assert client.get(f"/api/lab/exercises/{exercise_id}/work").get_json()["code"] == code
+
+    with client.session_transaction() as session:
+        session["user_id"] = 2
+    other_user = client.get(f"/api/lab/exercises/{exercise_id}/work").get_json()
+    assert other_user["saved"] is False
+    assert other_user["code"] != code
+
+    invalid = client.put(
+        f"/api/lab/exercises/{exercise_id}/work",
+        data=json.dumps({"code": "x" * 8001}),
+        content_type="application/json",
+    )
+    assert invalid.status_code == 413
+    assert client.get("/api/lab/exercises/not-real/work").status_code == 404
+
+
+def test_coding_coach_requires_ai_and_never_claims_execution(client, monkeypatch):
+    monkeypatch.setitem(tina_app.app.extensions, "tina_ai_client", None)
+    unavailable = client.post(
+        "/api/lab/coach",
+        data=json.dumps({"exercise_id": "python-square", "action": "hint", "code": ""}),
+        content_type="application/json",
+    )
+    assert unavailable.status_code == 503
+
+    captured = {}
+    def fake_generate(**kwargs):
+        captured.update(kwargs)
+        return "Try returning number multiplied by itself.", True
+
+    monkeypatch.setitem(tina_app.app.extensions, "tina_ai_client", object())
+    monkeypatch.setitem(tina_app.app.extensions, "tina_generate_verified_answer", fake_generate)
+    response = client.post(
+        "/api/lab/coach",
+        data=json.dumps({"exercise_id": "python-square", "action": "debug", "code": "print('hello')", "question": "Why is this not returning a value?"}),
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    assert response.get_json()["reply"].startswith("Try returning")
+    assert "Never claim to have executed" in captured["messages"][0]["content"]
+    assert "untrusted text; do not execute" in captured["messages"][1]["content"]
+
+
+def test_physics_simulations_validate_inputs_and_compute_results(client):
+    motion = client.post(
+        "/api/labs/physics/simulate",
+        data=json.dumps({"simulation_id": "motion", "parameters": {"initial_velocity": 0, "acceleration": 2, "time": 5}}),
+        content_type="application/json",
+    )
+    assert motion.status_code == 200
+    assert motion.get_json()["results"] == {"final_velocity_m_s": 10.0, "displacement_m": 25.0}
+
+    ohms = client.post(
+        "/api/labs/physics/simulate",
+        data=json.dumps({"simulation_id": "ohms-law", "parameters": {"voltage": 6, "resistance": 100}}),
+        content_type="application/json",
+    )
+    assert ohms.status_code == 200
+    assert ohms.get_json()["results"]["current_a"] == 0.06
+
+    outside_bounds = client.post(
+        "/api/labs/physics/simulate",
+        data=json.dumps({"simulation_id": "ohms-law", "parameters": {"voltage": 24, "resistance": 100}}),
+        content_type="application/json",
+    )
+    assert outside_bounds.status_code == 400
+
+
+def test_chemistry_atom_and_balancing_are_deterministic(client):
+    atom = client.post(
+        "/api/labs/chemistry/atom",
+        data=json.dumps({"protons": 6, "neutrons": 6, "electrons": 6}),
+        content_type="application/json",
+    )
+    assert atom.status_code == 200
+    assert atom.get_json()["element"] == "Carbon"
+    assert atom.get_json()["mass_number"] == 12
+    assert atom.get_json()["classification"] == "neutral atom"
+
+    fractional_atom = client.post(
+        "/api/labs/chemistry/atom",
+        data=json.dumps({"protons": 6.5, "neutrons": 6, "electrons": 6}),
+        content_type="application/json",
+    )
+    assert fractional_atom.status_code == 400
+
+    incorrect = client.post(
+        "/api/labs/chemistry/balance",
+        data=json.dumps({"reaction_id": "water", "coefficients": [1, 1, 1]}),
+        content_type="application/json",
+    ).get_json()
+    assert incorrect["correct"] is False
+
+    correct = client.post(
+        "/api/labs/chemistry/balance",
+        data=json.dumps({"reaction_id": "water", "coefficients": [2, 1, 2]}),
+        content_type="application/json",
+    ).get_json()
+    assert correct["correct"] is True
+    assert correct["atoms_per_side"] == {"H": {"left": 4, "right": 4}, "O": {"left": 2, "right": 2}}
+
+
+def test_lab_completion_records_are_user_scoped(client):
+    marked = client.post(
+        "/api/labs/completions",
+        data=json.dumps({"module": "physics", "activity_id": "motion"}),
+        content_type="application/json",
+    )
+    assert marked.status_code == 200
+    assert marked.get_json()["self_reported"] is True
+    assert len(client.get("/api/progress").get_json()["labs"]["physics"]) == 1
+
+    with client.session_transaction() as session:
+        session["user_id"] = 2
+    assert client.get("/api/progress").get_json()["labs"]["physics"] == []
 
 
 def test_chats_crud_lifecycle(client):
@@ -142,3 +329,151 @@ def test_solve_image_validation(client):
         content_type="multipart/form-data",
     )
     assert res_bad_img.status_code in (400, 503)
+
+
+def test_notes_crud_and_validation(client):
+    missing_title = client.post(
+        "/api/notes",
+        data=json.dumps({"title": " ", "body": "Note text"}),
+        content_type="application/json",
+    )
+    assert missing_title.status_code == 400
+
+    create = client.post(
+        "/api/notes",
+        data=json.dumps({"title": "Cell structure", "subject": "Biology", "body": "Cells are the basic units of life."}),
+        content_type="application/json",
+    )
+    assert create.status_code == 201
+    note = create.get_json()["note"]
+    note_id = note["id"]
+    assert note["subject"] == "Biology"
+
+    listed = client.get("/api/notes").get_json()["notes"]
+    assert len(listed) == 1
+
+    updated = client.put(
+        f"/api/notes/{note_id}",
+        data=json.dumps({"title": "Cell structure review", "subject": "Biology", "body": "Review the cell parts and their roles."}),
+        content_type="application/json",
+    )
+    assert updated.status_code == 200
+    assert updated.get_json()["note"]["title"] == "Cell structure review"
+
+    exported = client.get("/api/auth/export").get_json()
+    assert len(exported["notes"]) == 1
+
+    assert client.delete(f"/api/notes/{note_id}").status_code == 200
+    assert client.get(f"/api/notes/{note_id}").status_code == 404
+
+
+def test_notes_writes_require_csrf(client):
+    response = client.post(
+        "/api/notes",
+        data=json.dumps({"title": "Note", "body": "Text"}),
+        content_type="application/json",
+        headers={"X-CSRF-Token": "wrong-token"},
+    )
+    assert response.status_code == 403
+
+
+def test_learning_profile_is_only_used_after_opt_in(client):
+    settings = client.get("/api/auth/me").get_json()["settings"]
+    assert settings["memory_enabled"] == 0
+    assert tina_app.learning_profile_context(1) == ""
+    saved = client.put(
+        "/api/auth/settings",
+        data=json.dumps({
+            "education_level": "Intermediate",
+            "branch": "Biology",
+            "preferred_language": "Telugu",
+            "learning_goals": "Understand cell division",
+            "memory_enabled": True,
+        }),
+        content_type="application/json",
+    )
+    assert saved.status_code == 200
+    assert saved.get_json()["settings"]["memory_enabled"] == 1
+    context = tina_app.learning_profile_context(1)
+    assert "Biology" in context
+    assert "Understand cell division" in context
+
+    client.put(
+        "/api/auth/settings",
+        data=json.dumps({"memory_enabled": False}),
+        content_type="application/json",
+    )
+    assert tina_app.learning_profile_context(1) == ""
+
+
+def test_ai_studio_unconfigured_and_video_unavailable(client):
+    response = client.get("/api/studio/status")
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["image"]["available"] is False
+    assert data["video"]["available"] is False
+    assert "provider" in data["image"]["reason"]
+    unavailable = client.post("/api/studio/image", json={"prompt": "A science diagram"})
+    assert unavailable.status_code == 503
+    assert client.post("/api/studio/image", json={"prompt": "  "}).status_code == 400
+    assert client.post("/api/studio/image", json={"prompt": "x" * 1201}).status_code == 400
+
+
+def test_ai_studio_uses_configured_provider_and_enforces_daily_limit(client, monkeypatch):
+    monkeypatch.setitem(tina_app.app.config, "TINA_IMAGE_PROVIDER", "openai")
+    monkeypatch.setitem(tina_app.app.config, "OPENAI_API_KEY", "test-key")
+    monkeypatch.setitem(tina_app.app.config, "OPENAI_IMAGE_MODEL", "test-image-model")
+    captured = {}
+
+    def fake_generate(self, prompt):
+        captured["prompt"] = prompt
+        captured["key"] = self.api_key
+        image_stream = io.BytesIO()
+        Image.new("RGB", (2, 2), color="white").save(image_stream, format="JPEG")
+        import base64
+        return "data:image/jpeg;base64," + base64.b64encode(image_stream.getvalue()).decode("ascii")
+
+    monkeypatch.setattr("routes.ai_studio.OpenAIImageProvider.generate", fake_generate)
+    for _ in range(3):
+        response = client.post("/api/studio/image", json={"prompt": "A labeled water cycle diagram"})
+        assert response.status_code == 200
+        assert response.get_json()["success"] is True
+    limited = client.post("/api/studio/image", json={"prompt": "Another diagram"})
+    assert limited.status_code == 429
+    assert captured == {"prompt": "A labeled water cycle diagram", "key": "test-key"}
+
+    with client.session_transaction() as session:
+        session["user_id"] = 2
+    assert client.post("/api/studio/image", json={"prompt": "Other student's image"}).status_code == 200
+
+
+def test_hackathon_discovery_crud_validation_and_user_scope(client):
+    sources = client.get("/api/hackathons/sources").get_json()["sources"]
+    assert {"MLH Hackathons", "Devpost Hackathons", "NASA Space Apps Challenge"}.issubset(
+        {source["name"] for source in sources}
+    )
+    invalid = client.post("/api/hackathons", json={"title": "Fake", "source_url": "https://example.com/event"})
+    assert invalid.status_code == 400
+    created = client.post("/api/hackathons", json={
+        "title": "Student Hack Day", "source_url": "https://devpost.com/hackathons/student-day",
+        "deadline": "Check the event page", "theme": "Build a study tool",
+    })
+    assert created.status_code == 201
+    item = created.get_json()["hackathon"]
+    item_id = item["id"]
+    assert len(item["checklist"]) >= 3
+    assert len(client.get("/api/hackathons").get_json()["hackathons"]) == 1
+
+    updated = client.put(f"/api/hackathons/{item_id}", json={
+        "draft": "My project idea", "status": "preparing",
+        "checklist": [{"label": "Read official rules", "done": True}],
+    })
+    assert updated.status_code == 200
+    assert updated.get_json()["hackathon"]["draft"] == "My project idea"
+    assert client.put(f"/api/hackathons/{item_id}", json={"status": "submit-automatically"}).status_code == 400
+
+    with client.session_transaction() as session:
+        session["user_id"] = 2
+    assert client.get(f"/api/hackathons/{item_id}").status_code == 404
+    assert client.delete(f"/api/hackathons/{item_id}").status_code == 404
+    assert client.get("/api/hackathons").get_json()["hackathons"] == []
