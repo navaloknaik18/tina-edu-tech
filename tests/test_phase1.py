@@ -477,3 +477,64 @@ def test_hackathon_discovery_crud_validation_and_user_scope(client):
     assert client.get(f"/api/hackathons/{item_id}").status_code == 404
     assert client.delete(f"/api/hackathons/{item_id}").status_code == 404
     assert client.get("/api/hackathons").get_json()["hackathons"] == []
+
+
+def test_video_discovery_requires_key_and_uses_strict_search(client, monkeypatch):
+    unavailable = client.get("/api/discovery/status").get_json()
+    assert unavailable["available"] is False
+    assert client.post("/api/discovery/videos", json={"q": "python"}).status_code == 503
+    assert client.post("/api/discovery/videos", json={"q": " "}).status_code == 400
+    assert client.post("/api/discovery/videos", json={"q": "x" * 121}).status_code == 400
+    assert client.post("/api/discovery/videos", json={"q": "physics"}, headers={"X-CSRF-Token": "bad"}).status_code == 403
+
+    monkeypatch.setitem(tina_app.app.config, "YOUTUBE_API_KEY", "server-side-test-key")
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"items": [
+                {"id": {"videoId": "abcdefghijk"}, "snippet": {
+                    "title": "Learn Python", "description": "Basics", "channelTitle": "TINA Tests"
+                }},
+                {"id": {"videoId": "invalid-id"}, "snippet": {"title": "Bad"}},
+            ]}
+
+    def fake_get(url, *, params, timeout):
+        captured.update({"url": url, "params": params, "timeout": timeout})
+        return FakeResponse()
+
+    monkeypatch.setattr("routes.discovery.requests.get", fake_get)
+    result = client.post("/api/discovery/videos", json={"q": "beginner Python"}).get_json()
+    assert result["success"] is True
+    assert [video["id"] for video in result["videos"]] == ["abcdefghijk"]
+    assert result["videos"][0]["url"] == "https://www.youtube.com/watch?v=abcdefghijk"
+    assert captured["params"]["safeSearch"] == "strict"
+    assert captured["params"]["videoEmbeddable"] == "true"
+    assert captured["params"]["key"] == "server-side-test-key"
+    assert captured["timeout"] == (4, 12)
+    assert "beginner Python" not in str(client.get("/api/auth/export").get_json()["video_search_usage"])
+
+
+def test_video_discovery_rate_limit_is_user_scoped(client, monkeypatch):
+    monkeypatch.setitem(tina_app.app.config, "YOUTUBE_API_KEY", "server-side-test-key")
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"items": []}
+
+    calls = []
+    monkeypatch.setattr("routes.discovery.requests.get", lambda *args, **kwargs: (calls.append(1), FakeResponse())[1])
+    for _ in range(10):
+        assert client.post("/api/discovery/videos", json={"q": "physics"}).status_code == 200
+    assert client.post("/api/discovery/videos", json={"q": "physics"}).status_code == 429
+    assert len(calls) == 10
+
+    with client.session_transaction() as session:
+        session["user_id"] = 2
+    assert client.post("/api/discovery/videos", json={"q": "physics"}).status_code == 200

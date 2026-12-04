@@ -281,6 +281,10 @@ def export_user_data():
         "SELECT id, title, source_url, deadline, eligibility, theme, problem_statement, draft, checklist, status, created_at, updated_at FROM hackathons WHERE user_id = ? ORDER BY updated_at DESC",
         (uid,),
     ).fetchall()
+    video_search_usage = conn.execute(
+        "SELECT occurred_at FROM video_search_usage WHERE user_id = ? ORDER BY occurred_at",
+        (uid,),
+    ).fetchall()
     settings = _get_user_settings(conn, uid)
 
     parsed_chats = []
@@ -308,6 +312,7 @@ def export_user_data():
         "coding_work": [dict(row) for row in coding_work],
         "lab_completions": [dict(row) for row in lab_completions],
         "hackathons": [dict(row) for row in hackathons],
+        "video_search_usage": [dict(row) for row in video_search_usage],
     }
 
     log_audit(uid, "data_exported")
@@ -331,6 +336,7 @@ def delete_account():
     conn.execute("DELETE FROM lab_completions WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM hackathons WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM image_generation_usage WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM video_search_usage WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM chats WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM notes WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM user_settings WHERE user_id = ?", (uid,))

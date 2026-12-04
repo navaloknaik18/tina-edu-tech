@@ -109,6 +109,12 @@ def init_db(db_path):
                 succeeded INTEGER NOT NULL DEFAULT 0
             );
 
+            CREATE TABLE IF NOT EXISTS video_search_usage (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                occurred_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS hackathons (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL,
@@ -179,6 +185,9 @@ def init_db(db_path):
 
             CREATE INDEX IF NOT EXISTS idx_image_usage_user_date
             ON image_generation_usage(user_id, occurred_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_video_search_user_date
+            ON video_search_usage(user_id, occurred_at DESC);
         """)
 
         connection.commit()

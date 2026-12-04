@@ -42,6 +42,7 @@ class Config:
     TINA_IMAGE_PROVIDER = os.getenv("TINA_IMAGE_PROVIDER", "none").strip().lower()
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
     OPENAI_IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-2.5-sunburst").strip()
+    YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY", "").strip()
 
     AI_TEMPERATURE = float(os.getenv("AI_TEMPERATURE", "0.2"))
     MAX_HISTORY_MESSAGES = int(os.getenv("MAX_HISTORY_MESSAGES", "12"))
