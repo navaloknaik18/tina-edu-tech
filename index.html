@@ -116,6 +116,28 @@
             </div>
           </section>
 
+          <section class="learning-library" aria-labelledby="learningLibraryTitle">
+            <div class="library-heading">
+              <div><span class="eyebrow">TINA LEARNING STREAM</span><h2 id="learningLibraryTitle">Watch something. Learn something.</h2><p>Find learning videos, then bring your questions back to TINA.</p></div>
+              <span id="videoApiStatus" class="library-api-status" role="status">Checking video search...</span>
+            </div>
+            <form id="videoSearchForm" class="library-search">
+              <label class="sr-only" for="videoSearchInput">Search learning videos</label>
+              <input id="videoSearchInput" type="search" maxlength="120" placeholder="Search a topic, skill, or question" autocomplete="off">
+              <button id="videoSearchButton" type="submit" class="primary-btn" disabled>Find videos</button>
+            </form>
+            <div class="library-topics" role="group" aria-label="Popular learning topics">
+              <button type="button" data-video-query="beginner Python programming tutorial">Python</button>
+              <button type="button" data-video-query="high school physics explained">Physics</button>
+              <button type="button" data-video-query="high school chemistry explained">Chemistry</button>
+              <button type="button" data-video-query="beginner mathematics explained">Math</button>
+              <button type="button" data-video-query="career skills for students">Career skills</button>
+            </div>
+            <p id="videoSearchStatus" class="library-search-status" role="status" aria-live="polite"></p>
+            <div id="videoShelves" class="video-shelves" aria-live="polite"></div>
+            <small class="library-attribution">Video results come from YouTube. Check the creator and video details before relying on a lesson; results can change.</small>
+          </section>
+
           <section class="feature-grid">
             <article class="feature lavender">
               <div class="feature-icon">◉</div>
@@ -616,6 +638,66 @@ async function api(url, options = {}) {
 
   return data;
 }
+
+async function loadVideoSearchStatus() {
+  try {
+    const data = await api("/api/discovery/status");
+    $("videoApiStatus").textContent = data.available
+      ? `${data.provider} connected · ${data.daily_search_limit} searches per 24 hours`
+      : data.reason;
+    $("videoSearchButton").disabled = !data.available;
+    document.querySelectorAll("[data-video-query]").forEach(button => { button.disabled = !data.available; });
+  } catch (error) {
+    $("videoApiStatus").textContent = `Video search status unavailable: ${error.message}`;
+  }
+}
+
+async function searchLearningVideos(query, label) {
+  const searchButton = $("videoSearchButton");
+  searchButton.disabled = true;
+  $("videoSearchStatus").textContent = `Searching YouTube for ${label}...`;
+  try {
+    const data = await api("/api/discovery/videos", { method: "POST", body: JSON.stringify({ q: query }) });
+    const shelf = document.createElement("section");
+    shelf.className = "video-shelf";
+    shelf.setAttribute("aria-label", `${label} learning videos`);
+    const title = document.createElement("h3"); title.textContent = label;
+    const row = document.createElement("div"); row.className = "video-card-row";
+    data.videos.forEach(video => {
+      const card = document.createElement("a");
+      card.className = "learning-video-card";
+      card.href = video.url; card.target = "_blank"; card.rel = "noopener noreferrer";
+      card.setAttribute("aria-label", `Open ${video.title} by ${video.channel} on YouTube`);
+      const image = document.createElement("img");
+      image.src = video.thumbnail; image.alt = ""; image.loading = "lazy"; image.width = 480; image.height = 360;
+      const meta = document.createElement("span"); meta.className = "learning-video-copy";
+      const name = document.createElement("b"); name.textContent = video.title;
+      const creator = document.createElement("small"); creator.textContent = video.channel;
+      meta.append(name, creator); card.append(image, meta); row.append(card);
+    });
+    if (!data.videos.length) {
+      const empty = document.createElement("p"); empty.textContent = "No videos were returned. Try another topic."; row.append(empty);
+    }
+    shelf.append(title, row);
+    const previous = Array.from($("videoShelves").children).find(section => section.getAttribute("aria-label") === shelf.getAttribute("aria-label"));
+    if (previous) previous.replaceWith(shelf); else $("videoShelves").prepend(shelf);
+    $("videoSearchStatus").textContent = `${data.videos.length} results for ${label}. ${data.remaining_today} searches remain in the last 24 hours.`;
+  } catch (error) {
+    $("videoSearchStatus").textContent = error.message;
+  } finally {
+    await loadVideoSearchStatus();
+  }
+}
+
+$("videoSearchForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const query = $("videoSearchInput").value.trim();
+  if (query) searchLearningVideos(query, query);
+});
+
+document.querySelectorAll("[data-video-query]").forEach(button => {
+  button.addEventListener("click", () => searchLearningVideos(button.dataset.videoQuery, button.textContent.trim()));
+});
 
 /* -------------------- HTML ESCAPING -------------------- */
 
@@ -2836,7 +2918,8 @@ async function initializeTINA() {
   await Promise.allSettled([
     loadRoadmaps(),
     refreshProgress(),
-    loadSavedChats()
+    loadSavedChats(),
+    loadVideoSearchStatus()
   ]);
 }
 

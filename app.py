@@ -18,6 +18,7 @@ from routes.coding_lab import coding_lab_bp
 from routes.learning_labs import learning_labs_bp
 from routes.ai_studio import ai_studio_bp
 from routes.hackathons import hackathons_bp
+from routes.discovery import discovery_bp
 
 
 # ============================================================
@@ -37,6 +38,7 @@ app.register_blueprint(coding_lab_bp)
 app.register_blueprint(learning_labs_bp)
 app.register_blueprint(ai_studio_bp)
 app.register_blueprint(hackathons_bp)
+app.register_blueprint(discovery_bp)
 
 
 def utc_now():
