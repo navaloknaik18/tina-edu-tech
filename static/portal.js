@@ -1,0 +1,408 @@
+(() => {
+  "use strict";
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const state = { csrf: "", auth: null, currentChatId: null, chatTitle: "New chat", chatHistory: [], selectedImage: null, notes: [], exercises: [], selectedExercise: null, labCatalog: null, studioStatus: null, hackathons: [] };
+  let csrfPromise;
+  let toastTimer;
+
+  function toast(message) {
+    const node = $("#toast");
+    if (!node) return;
+    node.textContent = message;
+    node.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => node.classList.remove("show"), 3200);
+  }
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+  function formatDate(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "Saved" : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  }
+  async function getCSRF() {
+    if (state.csrf) return state.csrf;
+    if (!csrfPromise) csrfPromise = fetch("/api/auth/me", { credentials: "same-origin" }).then(async response => {
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || "Could not start a secure session.");
+      state.csrf = data.csrf_token || "";
+      state.auth = data;
+      updateUserUI(data);
+      return state.csrf;
+    }).finally(() => { csrfPromise = null; });
+    return csrfPromise;
+  }
+  async function api(path, options = {}) {
+    const headers = new Headers(options.headers || {});
+    const method = (options.method || "GET").toUpperCase();
+    if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+      const token = await getCSRF();
+      headers.set("X-CSRF-Token", token);
+    }
+    const response = await fetch(path, { ...options, method, headers, credentials: "same-origin" });
+    let data;
+    try { data = await response.json(); } catch { data = {}; }
+    if (!response.ok || data.success === false) throw new Error(data.error || `Request failed (${response.status}).`);
+    return data;
+  }
+  function updateUserUI(auth) {
+    if (!auth) return;
+    const user = auth.user || {};
+    const name = user.name || "Student";
+    const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "ST";
+    $$('[data-user-name]').forEach(node => { node.textContent = name; });
+    $$('[data-user-initials]').forEach(node => { node.textContent = initials; });
+    $$('[data-user-status]').forEach(node => { node.textContent = auth.is_authenticated ? "Google account" : "Local profile"; });
+    const greet = $("[data-greeting-name]"); if (greet) greet.textContent = `, ${name}`;
+    const email = $("[data-profile-email]"); if (email) email.textContent = user.email || "Local profile";
+    const account = $("[data-profile-account]"); if (account) account.textContent = auth.is_authenticated ? (user.email || "Google account") : "Local student profile";
+    const memory = $("#profileMemoryStatus"); if (memory) memory.textContent = auth.settings?.memory_enabled ? "On (you chose this)" : "Off by default";
+    const logout = $("[data-logout]"); if (logout) logout.hidden = !auth.is_authenticated;
+    if (auth.settings?.theme) setTheme(auth.settings.theme, false);
+  }
+  function setTheme(mode, persist = true) {
+    const useLight = mode === "light" || (mode === "system" && matchMedia("(prefers-color-scheme: light)").matches);
+    document.body.classList.toggle("light-mode", useLight);
+    if (persist) localStorage.setItem("tina-theme", mode);
+  }
+  function initGlobalShell() {
+    const storedTheme = localStorage.getItem("tina-theme");
+    setTheme(storedTheme || "dark", false);
+    const sidebar = $("#sidebar");
+    const overlay = $("[data-sidebar-close]");
+    $("[data-sidebar-toggle]")?.addEventListener("click", () => { sidebar?.classList.add("open"); if (overlay) overlay.hidden = false; });
+    overlay?.addEventListener("click", () => { sidebar?.classList.remove("open"); overlay.hidden = true; });
+    $("[data-theme-toggle]")?.addEventListener("click", () => {
+      const next = document.body.classList.contains("light-mode") ? "dark" : "light";
+      setTheme(next);
+    });
+    $("[data-notifications]")?.addEventListener("click", () => {
+      const panel = $("#globalPopover");
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      panel.textContent = "Notifications will appear here when a notifications service is connected.";
+    });
+    document.addEventListener("click", event => {
+      const panel = $("#globalPopover");
+      if (panel && !event.target.closest("[data-notifications]") && !event.target.closest("#globalPopover")) panel.hidden = true;
+    });
+    const search = $("#globalSearch");
+    search?.addEventListener("keydown", event => {
+      if (event.key === "Enter" && search.value.trim()) {
+        const query = search.value.trim().toLowerCase();
+        const routes = [["career", "/careers"], ["roadmap", "/careers"], ["note", "/notes"], ["program", "/programming-lab"], ["code", "/programming-lab"], ["physics", "/labs/physics"], ["chemistry", "/labs/chemistry"], ["project", "/projects"], ["hackathon", "/hackathons"], ["job", "/jobs"], ["intern", "/jobs"], ["resource", "/resources"], ["progress", "/progress"], ["studio", "/studio"], ["assistant", "/assistant"], ["chat", "/assistant"], ["learn", "/learning"]];
+        const match = routes.find(([word]) => query.includes(word));
+        if (match) location.href = match[1]; else { location.href = `/learning?q=${encodeURIComponent(search.value.trim())}`; }
+      }
+    });
+    document.addEventListener("keydown", event => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); search?.focus(); }
+    });
+    getCSRF().catch(() => {});
+  }
+  function safeMarkdown(input) {
+    const escaped = String(input || "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+    const chunks = escaped.split(/```([\s\S]*?)```/g);
+    return chunks.map((part, index) => {
+      if (index % 2) return `<pre><code>${part.replace(/^\w+\s*\n/, "")}</code></pre>`;
+      return part.split(/\n{2,}/).map(paragraph => {
+        let html = paragraph.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+        html = html.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+        html = html.replace(/^### (.+)$/gm, "<b>$1</b>").replace(/\n/g, "<br>");
+        return html ? `<p>${html}</p>` : "";
+      }).join("");
+    }).join("");
+  }
+  function addChatMessage(role, content) {
+    const list = $("#chatMessages"); if (!list) return null;
+    const row = element("article", `message ${role === "user" ? "user-message" : "tina-message"}`);
+    if (role !== "user") row.append(element("span", "message-avatar", "✦"));
+    const body = element("div", "message-content");
+    const label = element("b", "", role === "user" ? "YOU" : "TINA");
+    const text = element("div", "message-body");
+    text.innerHTML = safeMarkdown(content);
+    body.append(label, text);
+    if (role !== "user") {
+      const tools = element("div", "message-tools");
+      const copy = element("button", "", "Copy"); copy.type = "button"; copy.dataset.copyReply = ""; copy.dataset.copyText = content;
+      const listen = element("button", "", "Listen"); listen.type = "button"; listen.dataset.listenReply = ""; listen.dataset.copyText = content;
+      const regen = element("button", "", "Regenerate"); regen.type = "button"; regen.dataset.regenerate = "";
+      tools.append(copy, listen, regen); body.append(tools);
+    }
+    row.append(body); list.append(row); list.scrollTop = list.scrollHeight; return row;
+  }
+  function renderChatHistory() {
+    const list = $("#chatHistoryList"), status = $("#chatHistoryStatus"); if (!list) return;
+    list.replaceChildren();
+    api("/api/chats").then(data => {
+      const chats = data.chats || [];
+      if (status) status.textContent = chats.length ? `${chats.length} saved` : "No saved chats";
+      if (!chats.length) { list.append(element("p", "small-note", "Your saved conversations will appear here.")); return; }
+      chats.forEach(chat => {
+        const row = element("div", `chat-history-item ${String(chat.id) === String(state.currentChatId) ? "active" : ""}`);
+        const open = element("button", "chat-history-item", ""); open.type = "button"; open.textContent = chat.title || "New chat";
+        open.addEventListener("click", () => loadChat(chat.id));
+        const del = element("button", "", "×"); del.type = "button"; del.setAttribute("aria-label", `Delete chat ${chat.title || "New chat"}`);
+        del.addEventListener("click", async () => { if (!confirm("Delete this saved chat?")) return; try { await api(`/api/chats/${encodeURIComponent(chat.id)}`, { method: "DELETE" }); if (String(state.currentChatId) === String(chat.id)) newChat(); renderChatHistory(); } catch (error) { toast(error.message); } });
+        row.append(open, del); list.append(row);
+      });
+    }).catch(error => { if (status) status.textContent = error.message; });
+  }
+  function newChat() {
+    state.currentChatId = null; state.chatTitle = "New chat"; state.chatHistory = [];
+    const list = $("#chatMessages"); if (list) { list.replaceChildren(); addChatMessage("assistant", "Hi! I’m here to help you learn. What are you curious about today?"); }
+    renderChatHistory();
+  }
+  async function loadChat(id) {
+    try {
+      const data = await api(`/api/chats/${encodeURIComponent(id)}`);
+      state.currentChatId = data.chat.id; state.chatTitle = data.chat.title || "New chat"; state.chatHistory = data.chat.messages || [];
+      const list = $("#chatMessages"); list?.replaceChildren(); state.chatHistory.forEach(item => addChatMessage(item.role, item.content)); renderChatHistory();
+    } catch (error) { toast(error.message); }
+  }
+  async function saveChat() {
+    if (!state.chatHistory.length) return;
+    try {
+      const title = state.chatHistory.find(message => message.role === "user")?.content?.slice(0, 58) || "New chat";
+      const data = await api("/api/chats", { method: "POST", body: JSON.stringify({ id: state.currentChatId, title, messages: state.chatHistory }) });
+      state.currentChatId = data.id; state.chatTitle = title; renderChatHistory();
+    } catch (error) { toast(error.message); }
+  }
+  async function submitChat(text, imageFile, regenerate = false) {
+    const prompt = String(text || "").trim();
+    if (!prompt && !imageFile) return;
+    const send = $("#chatSend"); if (send) { send.disabled = true; send.textContent = "Thinking…"; }
+    if (imageFile && !regenerate) state.chatHistory.push({ role: "user", content: prompt || "Please explain this image." });
+    else if (!regenerate) state.chatHistory.push({ role: "user", content: prompt });
+    if (!regenerate) addChatMessage("user", prompt || "Please explain this image.");
+    const history = regenerate ? state.chatHistory.slice(0, -1) : state.chatHistory.slice(0, -1);
+    try {
+      let response;
+      if (imageFile) {
+        const form = new FormData(); form.set("image", imageFile); form.set("question", prompt); form.set("history", JSON.stringify(history));
+        response = await api("/api/solve-image", { method: "POST", body: form });
+      } else {
+        response = await api("/api/chat", { method: "POST", body: JSON.stringify({ message: prompt, history }) });
+      }
+      const answer = response.reply || response.answer || response.solution || response.explanation || "TINA didn’t return a response. Please try again.";
+      state.chatHistory.push({ role: "assistant", content: answer }); addChatMessage("assistant", answer); await saveChat();
+    } catch (error) {
+      addChatMessage("assistant", error.message || "TINA is unavailable right now. Please try again.");
+      if (state.chatHistory.at(-1)?.role === "user") state.chatHistory.pop();
+    } finally { if (send) { send.disabled = false; send.innerHTML = 'Send <span>↑</span>'; } }
+  }
+  function initAssistant() {
+    if (!$("#chatForm")) return;
+    renderChatHistory();
+    const query = new URLSearchParams(location.search).get("q"); if (query) $("#chatInput").value = query;
+    $("[data-chat-new]")?.addEventListener("click", newChat);
+    $("#chatImage")?.addEventListener("change", event => {
+      const file = event.target.files?.[0]; if (!file) return;
+      const preview = $("#chatAttachmentPreview");
+      if (file.size > 5 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) { toast("Choose a JPG, PNG, or WebP image under 5 MB."); event.target.value = ""; return; }
+      state.selectedImage = file; preview.hidden = false; preview.textContent = `Attached: ${file.name} · `;
+      const clear = element("button", "", "Remove"); clear.type = "button"; clear.addEventListener("click", () => { state.selectedImage = null; event.target.value = ""; preview.hidden = true; }); preview.append(clear);
+    });
+    $("#chatForm")?.addEventListener("submit", event => { event.preventDefault(); const input = $("#chatInput"); const prompt = input.value.trim(); if (!prompt && !state.selectedImage) return; const image = state.selectedImage; input.value = ""; state.selectedImage = null; $("#chatAttachmentPreview").hidden = true; $("#chatImage").value = ""; submitChat(prompt, image); });
+    $$("[data-prompt]").forEach(button => button.addEventListener("click", () => { $("#chatInput").value = button.dataset.prompt; $("#chatInput").focus(); }));
+    $("[data-voice-input]")?.addEventListener("click", () => {
+      const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Recognition) { toast("Voice input isn’t supported by this browser. You can type your question instead."); return; }
+      const recognition = new Recognition(); recognition.lang = state.auth?.settings?.preferred_language || "en-US"; recognition.interimResults = false;
+      recognition.onresult = event => { $("#chatInput").value = `${$("#chatInput").value} ${event.results[0][0].transcript}`.trim(); $("#chatInput").focus(); };
+      recognition.onerror = () => toast("Voice input could not start. Check your browser’s microphone settings."); recognition.start();
+    });
+    $("#chatMessages")?.addEventListener("click", event => {
+      const copy = event.target.closest("[data-copy-reply]"); if (copy) navigator.clipboard?.writeText(copy.dataset.copyText || "").then(() => toast("Copied to clipboard.")).catch(() => toast("Could not access the clipboard."));
+      const listen = event.target.closest("[data-listen-reply]"); if (listen) { if (!("speechSynthesis" in window)) { toast("Speech playback isn’t supported in this browser."); return; } speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(listen.dataset.copyText || ""); utterance.lang = state.auth?.settings?.preferred_language || "en-US"; speechSynthesis.speak(utterance); }
+      if (event.target.closest("[data-regenerate]")) { const lastUserIndex = state.chatHistory.map(item => item.role).lastIndexOf("user"); if (lastUserIndex < 0) return; state.chatHistory = state.chatHistory.slice(0, lastUserIndex + 1); const prompt = state.chatHistory.at(-1).content; submitChat(prompt, null, true); }
+    });
+  }
+
+  async function initDashboard() {
+    if (!$("#dashProgress")) return;
+    try {
+      const [progress, careers, notes, events] = await Promise.all([api("/api/progress"), api("/api/careers"), api("/api/notes"), api("/api/hackathons")]);
+      const p = progress.progress || progress;
+      $("#dashProgress").textContent = `${p.percentage || 0}%`;
+      $("#dashProgressDetail").textContent = `${p.completed || 0} of ${p.total_tasks || 0} roadmap items marked complete`;
+      $("#dashCareerCount").textContent = String((careers.careers || []).length);
+      $("#dashNotesCount").textContent = String((notes.notes || []).length);
+      $("#dashHackathonCount").textContent = String((events.hackathons || []).length);
+      const recent = $("#dashRecent"); recent.replaceChildren();
+      const items = p.completed_items || [];
+      if (!items.length) { const empty = element("div", "empty-inline", "No roadmap items have been marked complete yet. Choose a path and mark the steps you finish."); const link = element("a", "text-link", "Explore roadmaps →"); link.href = "/careers"; empty.append(link); recent.append(empty); }
+      else items.slice(0, 3).forEach(item => { const row = element("div", "recent-item"); row.append(element("span", "recent-dot", "✓")); const copy = element("div"); copy.append(element("b", "", item.title || item.item_id), element("small", "", `${item.career || "Career path"} · ${item.stage || "Learning step"}`)); const link = element("a", "", "Open"); link.href = `/careers/${encodeURIComponent(item.career_id || "")}`; row.append(copy, link); recent.append(row); });
+    } catch (error) { toast(`Could not load your learning summary: ${error.message}`); }
+  }
+  async function initCareers() {
+    const grid = $("#careerGrid"); if (!grid) return;
+    try {
+      const data = await api("/api/careers"); state.careers = data.careers || [];
+      const filter = $("#careerFilter");
+      const paint = () => {
+        const q = filter.value.trim().toLowerCase(); const careers = state.careers.filter(c => `${c.title} ${c.description} ${(c.skills || []).join(" ")} ${c.category || ""}`.toLowerCase().includes(q));
+        grid.replaceChildren(); $("#careerCount").textContent = `${careers.length} paths`;
+        if (!careers.length) { grid.append(element("p", "empty-state", "No career paths match that search.")); return; }
+        careers.forEach((career, index) => {
+          const card = element("article", "career-card"); const top = element("div", "career-card-top"); top.append(element("span", "career-icon", ["✦", "⌘", "⚛", "↗", "◈"][index % 5]), element("span", "level-badge", `${(career.steps || []).length} STAGES`));
+          card.append(top, element("p", "eyebrow", career.category || "CAREER PATH"), element("h2", "", career.title), element("p", "muted", career.description || "Explore skills and learning stages for this path."));
+          const meta = element("div", "career-meta"); (career.skills || []).slice(0, 3).forEach(skill => meta.append(element("span", "", skill))); card.append(meta);
+          const link = element("a", "text-link", "Explore roadmap ↗"); link.href = `/careers/${encodeURIComponent(career.id)}`; card.append(link); grid.append(card);
+        });
+      };
+      filter.addEventListener("input", paint); paint();
+    } catch (error) { grid.replaceChildren(element("p", "empty-state", `Career paths could not be loaded: ${error.message}`)); }
+  }
+  async function initCareerDetail() {
+    const root = $("#careerDetail"); if (!root) return;
+    try {
+      const data = await api(`/api/careers/${encodeURIComponent(root.dataset.careerId)}`); const career = data.career;
+      root.replaceChildren();
+      const hero = element("section", "career-detail-hero"); hero.append(element("p", "eyebrow", "CAREER ROADMAP"), element("h1", "", career.title), element("p", "muted", career.description || "Explore this career path step by step."));
+      const meta = element("div", "career-detail-meta"); (career.skills || []).forEach(skill => meta.append(element("span", "level-badge", skill))); hero.append(meta); root.append(hero);
+      const columns = element("div", "dashboard-grid section-block"); const stages = element("section", "panel"); stages.append(element("p", "eyebrow", "LEARNING ROADMAP"), element("h2", "", "Build your foundation, step by step"));
+      (career.steps || []).forEach((step, index) => { const stage = element("article", "roadmap-stage"); stage.append(element("h3", "", `Stage ${index + 1}: ${step.title || "Learning stage"}`)); (step.topics || []).forEach(topic => stage.append(element("p", "", `• ${typeof topic === "string" ? topic : topic.title || topic.name || "Learning topic"}`))); if (step.project) stage.append(element("div", "stage-project", `Project: ${step.project}`)); stages.append(stage); });
+      const side = element("aside", "panel"); side.append(element("p", "eyebrow", "KEEP MOVING"), element("h2", "", "Learn at your own pace"), element("p", "muted", "Mark roadmap items as you finish them in the classic workspace. Your recorded progress will appear in My Progress.")); const cta = element("a", "button button-primary", "Open learning workspace ↗"); cta.href = "/classic"; const ask = element("a", "button button-secondary", "Ask TINA about this path"); ask.href = `/assistant?q=${encodeURIComponent(`Help me explore the ${career.title} career path and choose a first learning step.`)}`; side.append(cta, ask); columns.append(stages, side); root.append(columns);
+    } catch (error) { root.replaceChildren(element("div", "empty-state", `This career roadmap could not be loaded: ${error.message}`)); }
+  }
+  async function initLearning() {
+    const form = $("#videoSearchForm"); if (!form) return;
+    const status = $("#videoSearchStatus"), button = $("#videoSearchButton");
+    try { const data = await api("/api/discovery/status"); if (!data.available) { status.textContent = data.reason || "Video search is unavailable until the server owner configures a provider."; button.disabled = true; } else { button.disabled = false; status.textContent = `Search up to ${data.daily_search_limit} times in the last 24 hours.`; } } catch (error) { status.textContent = error.message; button.disabled = true; }
+    form.addEventListener("submit", async event => {
+      event.preventDefault(); const query = $("#videoSearchInput").value.trim(); if (!query) return;
+      button.disabled = true; status.textContent = "Searching learning videos…"; $("#videoResults").replaceChildren();
+      try {
+        const data = await api("/api/discovery/videos", { method: "POST", body: JSON.stringify({ q: query }) });
+        status.textContent = `${data.videos.length} results for “${query}”. ${data.remaining_today} searches remain.`;
+        data.videos.forEach(video => {
+          const card = element("article", "video-card"); const img = element("img"); img.src = video.thumbnail; img.alt = ""; img.loading = "lazy"; const content = element("div"); content.append(element("b", "", video.title), element("small", "", video.channel)); const link = element("a", "text-link", "Watch on YouTube ↗"); link.href = video.url; link.target = "_blank"; link.rel = "noopener noreferrer"; card.append(img, content, link); $("#videoResults").append(card);
+        });
+        if (!data.videos.length) $("#videoResults").append(element("p", "empty-state", "No videos were returned. Try another topic."));
+      } catch (error) { status.textContent = error.message; }
+      finally { button.disabled = false; }
+    });
+    const fromQuery = new URLSearchParams(location.search).get("q"); if (fromQuery) { $("#videoSearchInput").value = fromQuery; form.requestSubmit(); }
+  }
+  function clearNoteForm() { $("#noteId").value = ""; $("#noteTitle").value = ""; $("#noteSubject").value = ""; $("#noteBody").value = ""; $("#noteUpdatedAt").textContent = "New note"; $("[data-note-delete]").hidden = true; $("[data-note-explain]").disabled = true; renderNotesList(); }
+  function renderNotesList() {
+    const list = $("#notesList"); if (!list) return; list.replaceChildren();
+    if (!state.notes.length) { list.append(element("p", "empty-state", "No notes yet. Create a note to keep something useful.")); return; }
+    state.notes.forEach(note => { const row = element("div", `note-item ${String(note.id) === $("#noteId").value ? "active" : ""}`); const open = element("button", "note-item-main", ""); open.type = "button"; open.append(element("b", "", note.title), element("small", "", `${note.subject || "Study note"} · ${formatDate(note.updated_at)}`)); open.addEventListener("click", () => openNote(note.id)); const del = element("button", "note-delete-small", "×"); del.type = "button"; del.setAttribute("aria-label", `Delete note ${note.title}`); del.addEventListener("click", () => deleteNote(note.id)); row.append(open, del); list.append(row); });
+  }
+  async function loadNotes() { const status = $("#notesStatus"); try { const data = await api("/api/notes"); state.notes = data.notes || []; if (status) status.textContent = `${state.notes.length} saved`; renderNotesList(); } catch (error) { if (status) status.textContent = error.message; } }
+  async function openNote(id) { try { const data = await api(`/api/notes/${encodeURIComponent(id)}`); const note = data.note; $("#noteId").value = note.id; $("#noteTitle").value = note.title; $("#noteSubject").value = note.subject || ""; $("#noteBody").value = note.body; $("#noteUpdatedAt").textContent = `Updated ${formatDate(note.updated_at)}`; $("[data-note-delete]").hidden = false; $("[data-note-explain]").disabled = false; renderNotesList(); } catch (error) { toast(error.message); } }
+  async function deleteNote(id = $("#noteId")?.value) { if (!id || !confirm("Delete this note? This cannot be undone.")) return; try { await api(`/api/notes/${encodeURIComponent(id)}`, { method: "DELETE" }); state.notes = state.notes.filter(note => String(note.id) !== String(id)); clearNoteForm(); loadNotes(); toast("Note deleted."); } catch (error) { toast(error.message); } }
+  function initNotes() {
+    if (!$("#noteForm")) return; loadNotes(); $("[data-note-new]")?.addEventListener("click", clearNoteForm); $("[data-note-delete]")?.addEventListener("click", () => deleteNote());
+    $("[data-note-explain]")?.addEventListener("click", () => { const body = $("#noteBody").value.trim(); if (!body) return; location.href = `/assistant?q=${encodeURIComponent(`Please explain these study notes in clear steps:\n\n${body.slice(0, 3000)}`)}`; });
+    $("#noteForm")?.addEventListener("submit", async event => { event.preventDefault(); const id = $("#noteId").value; const payload = { title: $("#noteTitle").value, subject: $("#noteSubject").value, body: $("#noteBody").value }; try { const data = await api(id ? `/api/notes/${encodeURIComponent(id)}` : "/api/notes", { method: id ? "PUT" : "POST", body: JSON.stringify(payload) }); state.notes = [data.note, ...state.notes.filter(note => String(note.id) !== String(data.note.id))]; $("#noteId").value = data.note.id; $("#noteUpdatedAt").textContent = `Updated ${formatDate(data.note.updated_at)}`; $("[data-note-delete]").hidden = false; $("[data-note-explain]").disabled = false; renderNotesList(); toast("Note saved."); } catch (error) { toast(error.message); } });
+  }
+
+  async function initProgramming() {
+    const list = $("#codingExerciseList"); if (!list) return;
+    const status = $("#codingStatus");
+    try {
+      const data = await api("/api/lab/exercises"); state.exercises = data.exercises || []; status.textContent = `${state.exercises.length} guided exercises · Run unavailable`;
+      const languages = data.languages || []; const filter = $("#codingLanguageFilter"); languages.forEach(language => { const option = element("option", "", language); option.value = language; filter.append(option); });
+      const paint = () => { list.replaceChildren(); const q = filter.value; state.exercises.filter(ex => q === "all" || ex.language === q).forEach(ex => { const button = element("button", `exercise-option ${state.selectedExercise?.id === ex.id ? "active" : ""}`, ""); button.type = "button"; button.append(element("b", "", ex.title), element("small", "", `${ex.language} · ${ex.level}`)); button.addEventListener("click", () => chooseExercise(ex)); list.append(button); }); };
+      filter.addEventListener("change", paint); paint();
+      $$("[data-coach]").forEach(button => button.addEventListener("click", () => coach(button.dataset.coach)));
+      $("#saveCodeButton")?.addEventListener("click", saveCode);
+    } catch (error) { status.textContent = error.message; }
+  }
+  async function chooseExercise(exercise) {
+    state.selectedExercise = exercise; $("#codingExerciseLanguage").textContent = exercise.language; $("#codingExerciseLevel").textContent = exercise.level; $("#codingExerciseTitle").textContent = exercise.title; $("#codingExerciseDescription").textContent = exercise.description; $("#codingExerciseHint").hidden = true; $("#codingCoachReply").textContent = "Choose Hint, Explain an issue, or Review my approach.";
+    $("#saveCodeButton").disabled = false; $$("[data-coach]").forEach(button => { button.disabled = false; });
+    try { const data = await api(`/api/lab/exercises/${encodeURIComponent(exercise.id)}/work`); $("#codingEditor").value = data.code; } catch (error) { $("#codingEditor").value = exercise.starter_code || ""; toast(error.message); }
+    $$(".exercise-option").forEach(button => button.classList.toggle("active", button.querySelector("b")?.textContent === exercise.title));
+  }
+  async function saveCode() { if (!state.selectedExercise) return; try { await api(`/api/lab/exercises/${encodeURIComponent(state.selectedExercise.id)}/work`, { method: "PUT", body: JSON.stringify({ code: $("#codingEditor").value }) }); $("#codingStatus").textContent = "Your work is saved to your TINA account."; toast("Code saved."); } catch (error) { toast(error.message); } }
+  async function coach(action) { if (!state.selectedExercise) return; const reply = $("#codingCoachReply"); reply.textContent = "TINA is preparing a response…"; try { const data = await api("/api/lab/coach", { method: "POST", body: JSON.stringify({ exercise_id: state.selectedExercise.id, action, code: $("#codingEditor").value, question: $("#codingQuestion").value }) }); reply.textContent = data.reply; } catch (error) { reply.textContent = error.message; } }
+  async function loadLabs() { try { state.labCatalog = await api("/api/labs/catalog"); } catch (error) { toast(error.message); } }
+  async function initPhysics() {
+    if (!$("#physicsSimulation")) return; await loadLabs(); const select = $("#physicsSimulation"), catalog = state.labCatalog?.physics || [];
+    catalog.forEach(sim => { const option = element("option", "", sim.title); option.value = sim.id; select.append(option); });
+    function render() { const sim = catalog.find(item => item.id === select.value); if (!sim) return; $("#physicsTitle").textContent = sim.title; $("#physicsDescription").textContent = sim.description; $("#physicsFormula").textContent = `Model: ${sim.formula}`; const fields = $("#physicsParameters"); fields.replaceChildren(); sim.fields.forEach(field => { const label = element("label", "field-label", field.label); const input = element("input"); input.type = "number"; input.id = `physics-${field.id}`; input.min = field.min; input.max = field.max; input.step = field.step; input.value = field.default; label.append(input); fields.append(label); }); $("#physicsResult").textContent = "Adjust values and run the simulation to see calculated results."; $("#markPhysicsExplored").disabled = true; $("[data-ask-physics]").disabled = true; }
+    select.addEventListener("change", render); render();
+    let lastResult;
+    $("#runPhysicsSimulation")?.addEventListener("click", async () => { const sim = catalog.find(item => item.id === select.value); const parameters = Object.fromEntries(sim.fields.map(field => [field.id, Number($(`#physics-${field.id}`).value)])); try { const data = await api("/api/labs/physics/simulate", { method: "POST", body: JSON.stringify({ simulation_id: sim.id, parameters }) }); lastResult = data; $("#physicsResult").textContent = `${data.explanation}\n\n${Object.entries(data.results).map(([key, value]) => `${key.replaceAll("_", " ")}: ${value}`).join("\n")}`; $("#markPhysicsExplored").disabled = false; $("[data-ask-physics]").disabled = false; } catch (error) { $("#physicsResult").textContent = error.message; } });
+    $("#markPhysicsExplored")?.addEventListener("click", async () => { try { await api("/api/labs/completions", { method: "POST", body: JSON.stringify({ module: "physics", activity_id: select.value }) }); toast("Exploration marked. This is student-reported activity."); } catch (error) { toast(error.message); } });
+    $("[data-ask-physics]")?.addEventListener("click", () => { if (lastResult) location.href = `/assistant?q=${encodeURIComponent(`Explain this physics simulation result in student-friendly steps: ${JSON.stringify(lastResult)}`)}`; });
+  }
+  async function initChemistry() {
+    if (!$("#atomPanel")) return; await loadLabs(); const catalog = state.labCatalog?.chemistry || {};
+    $$("[data-chem-tab]").forEach(button => button.addEventListener("click", () => { const balance = button.dataset.chemTab === "balance"; $("#atomPanel").hidden = balance; $("#balancePanel").hidden = !balance; $$("[data-chem-tab]").forEach(tab => { const active = tab === button; tab.classList.toggle("active", active); tab.setAttribute("aria-pressed", String(active)); }); }));
+    let atomResult;
+    $("#exploreAtomButton")?.addEventListener("click", async () => { try { const data = await api("/api/labs/chemistry/atom", { method: "POST", body: JSON.stringify({ protons: Number($("#atomProtons").value), neutrons: Number($("#atomNeutrons").value), electrons: Number($("#atomElectrons").value) }) }); atomResult = data; $("#atomResult").textContent = `${data.element} · atomic number ${data.atomic_number} · mass number ${data.mass_number} · charge ${data.charge} (${data.classification}). ${data.explanation}`; $("[data-ask-atom]").disabled = false; } catch (error) { $("#atomResult").textContent = error.message; } });
+    $("[data-ask-atom]")?.addEventListener("click", () => { if (atomResult) location.href = `/assistant?q=${encodeURIComponent(`Explain this atomic structure result: ${JSON.stringify(atomResult)}`)}`; });
+    const reactionSelect = $("#reactionSelect"); (catalog.reactions || []).forEach(reaction => { const option = element("option", "", reaction.title); option.value = reaction.id; reactionSelect.append(option); });
+    function renderReaction() { const reaction = (catalog.reactions || []).find(item => item.id === reactionSelect.value); if (!reaction) return; const split = reaction.equation.length === 4 ? 2 : 2; $("#reactionEquation").textContent = `${reaction.equation.slice(0, split).join(" + ")} → ${reaction.equation.slice(split).join(" + ")}`; const fields = $("#reactionCoefficientFields"); fields.replaceChildren(); reaction.equation.forEach((compound, index) => { const label = element("label", "field-label", `${compound} coefficient`); const input = element("input"); input.type = "number"; input.id = `coef-${index}`; input.min = "1"; input.max = "100"; input.step = "1"; input.value = "1"; label.append(input); fields.append(label); }); $("#reactionResult").textContent = "Enter coefficients and check your answer."; $("[data-ask-reaction]").disabled = true; }
+    reactionSelect?.addEventListener("change", renderReaction); renderReaction(); let reactionResult;
+    $("#checkReactionButton")?.addEventListener("click", async () => { const reaction = catalog.reactions.find(item => item.id === reactionSelect.value); const coefficients = reaction.equation.map((_, index) => Number($(`#coef-${index}`).value)); try { const data = await api("/api/labs/chemistry/balance", { method: "POST", body: JSON.stringify({ reaction_id: reaction.id, coefficients }) }); reactionResult = data; $("#reactionResult").textContent = data.feedback + (data.atoms_per_side ? `\nAtom counts: ${JSON.stringify(data.atoms_per_side)}` : ""); $("[data-ask-reaction]").disabled = false; } catch (error) { $("#reactionResult").textContent = error.message; } });
+    $("[data-ask-reaction]")?.addEventListener("click", () => { if (reactionResult) location.href = `/assistant?q=${encodeURIComponent(`Help me understand my chemical equation balance result: ${JSON.stringify(reactionResult)}`)}`; });
+  }
+
+  function initProjects() {
+    const grid = $("#projectGrid"); if (!grid) return;
+    const input = $("#projectSearch"), difficulty = $("#projectDifficulty"), empty = $("#projectEmpty");
+    const filter = () => { const q = input.value.toLowerCase().trim(), level = difficulty.value; let count = 0; $$(".project-card", grid).forEach(card => { const visible = (!q || `${card.dataset.title} ${card.dataset.tags}`.toLowerCase().includes(q)) && (level === "all" || card.dataset.level === level); card.hidden = !visible; if (visible) count++; }); empty.hidden = count > 0; };
+    input.addEventListener("input", filter); difficulty.addEventListener("change", filter);
+  }
+  async function initStudio() {
+    if (!$("#studioImageStatus")) return;
+    try { state.studioStatus = await api("/api/studio/status"); const image = state.studioStatus.image; $("#studioImageStatus").textContent = image.available ? `Connected · ${image.provider}` : image.reason; $("#generateStudioImage").disabled = !image.available; $("#studioVideoStatus").textContent = state.studioStatus.video.reason; } catch (error) { $("#studioImageStatus").textContent = error.message; $("#studioVideoStatus").textContent = "Status unavailable"; }
+    $("#generateStudioImage")?.addEventListener("click", async () => { const button = $("#generateStudioImage"), prompt = $("#studioImagePrompt").value.trim(); if (!prompt) { toast("Add an image description first."); return; } button.disabled = true; $("#studioGenerationStatus").textContent = "Generating your image…"; try { const data = await api("/api/studio/image", { method: "POST", body: JSON.stringify({ prompt }) }); const imageData = typeof data.image === "string" ? data.image : data.image?.url; $("#studioGeneratedImage").src = imageData?.startsWith("data:") || imageData?.startsWith("https:") ? imageData : `data:image/jpeg;base64,${imageData || ""}`; $("#studioImageCaption").textContent = `${prompt} · ${data.remaining_today} image requests remain in the last 24 hours.`; $("#downloadStudioImage").href = $("#studioGeneratedImage").src; $("#studioImageResult").hidden = false; $("#studioGenerationStatus").textContent = "Image ready."; } catch (error) { $("#studioGenerationStatus").textContent = error.message; } finally { button.disabled = !state.studioStatus?.image?.available; } });
+  }
+
+  async function initHackathons() {
+    if (!$("#hackathonForm")) return;
+    const sources = $("#hackathonSources"), list = $("#hackathonList");
+    try { const data = await api("/api/hackathons/sources"); sources.replaceChildren(); (data.sources || []).forEach(source => { const card = element("a", "source-card"); card.href = source.url; card.target = "_blank"; card.rel = "noopener noreferrer"; card.append(element("b", "", source.name), element("small", "", source.description), element("i", "", "Open official site ↗")); sources.append(card); }); } catch (error) { sources.textContent = error.message; }
+    async function refresh() {
+      try { const data = await api("/api/hackathons"); state.hackathons = data.hackathons || []; list.replaceChildren(); if (!state.hackathons.length) { list.append(element("p", "empty-state", "No opportunities saved yet. Add an official event link to start a plan.")); return; }
+        state.hackathons.forEach(item => {
+          const card = element("article", "saved-opportunity"); card.append(element("h3", "", item.title)); if (item.deadline) card.append(element("p", "", `Deadline: ${item.deadline}`)); const link = element("a", "", "Open official event page ↗"); link.href = item.source_url; link.target = "_blank"; link.rel = "noopener noreferrer"; card.append(link); if (item.eligibility) card.append(element("p", "", `Eligibility notes: ${item.eligibility}`));
+          const row = element("div", "button-row"); const select = element("select"); ["saved", "preparing", "submitted", "closed"].forEach(status => { const option = element("option", "", status[0].toUpperCase() + status.slice(1)); option.value = status; if (status === item.status) option.selected = true; select.append(option); }); select.setAttribute("aria-label", `Status for ${item.title}`); select.addEventListener("change", async () => { try { await api(`/api/hackathons/${item.id}`, { method: "PUT", body: JSON.stringify({ status: select.value }) }); toast("Event status updated."); } catch (error) { toast(error.message); } }); const del = element("button", "button button-danger", "Remove"); del.type = "button"; del.addEventListener("click", async () => { if (!confirm(`Remove “${item.title}” from your saved opportunities?`)) return; try { await api(`/api/hackathons/${item.id}`, { method: "DELETE" }); refresh(); } catch (error) { toast(error.message); } }); row.append(select, del); card.append(row);
+          const checklist = element("div", "checklist"); (item.checklist || []).forEach((entry, index) => { const label = element("label", "checklist-row"); const checkbox = element("input"); checkbox.type = "checkbox"; checkbox.checked = !!entry.done; const text = element("span", "", entry.label); checkbox.addEventListener("change", async () => { const updated = item.checklist.map((task, i) => i === index ? { ...task, done: checkbox.checked } : task); try { await api(`/api/hackathons/${item.id}`, { method: "PUT", body: JSON.stringify({ checklist: updated }) }); } catch (error) { checkbox.checked = !checkbox.checked; toast(error.message); } }); label.append(checkbox, text); checklist.append(label); }); card.append(checklist); list.append(card);
+        });
+      } catch (error) { list.textContent = error.message; }
+    }
+    await refresh();
+    $("#hackathonForm")?.addEventListener("submit", async event => { event.preventDefault(); const status = $("#hackathonFormStatus"); status.textContent = "Saving…"; try { await api("/api/hackathons", { method: "POST", body: JSON.stringify({ title: $("#hackathonTitle").value, source_url: $("#hackathonUrl").value, deadline: $("#hackathonDeadline").value, eligibility: $("#hackathonEligibility").value, theme: $("#hackathonTheme").value, problem_statement: $("#hackathonProblem").value }) }); event.target.reset(); status.textContent = "Opportunity saved."; await refresh(); } catch (error) { status.textContent = error.message; } });
+  }
+  async function initProgress() {
+    if (!$("#progressPercent")) return;
+    try {
+      const data = await api("/api/progress"); const p = data.progress || data; const percentage = p.percentage || 0;
+      $("#progressPercent").textContent = `${percentage}%`; $("#progressBar").style.width = `${percentage}%`; $("#progressSummaryText").textContent = `${p.completed || 0} of ${p.total_tasks || 0} roadmap items marked complete`; $("#progressCompleted").textContent = String(p.completed || 0);
+      const labs = [...(p.labs?.physics || []), ...(p.labs?.chemistry || [])]; $("#progressLabs").textContent = String(labs.length);
+      const careerRoot = $("#progressCareers"); careerRoot.replaceChildren(); Object.entries(p.by_career || {}).forEach(([id, career]) => { const row = element("div", "progress-career"); row.append(element("b", "", career.title || id), element("small", "", `${career.completed} / ${career.total} · ${career.percentage}%`)); const track = element("div", "progress-track"); const fill = element("span"); fill.style.width = `${career.percentage || 0}%`; track.append(fill); row.append(track); careerRoot.append(row); });
+      const chart = $("#progressActivity"); chart.replaceChildren(); const days = p.activity?.week || []; const max = Math.max(1, ...days.map(day => day.completions || 0)); days.forEach(day => { const col = element("div", "activity-day"); const track = element("div", "activity-bar-track"); const bar = element("span", "activity-bar"); bar.style.height = `${Math.max(4, ((day.completions || 0) / max) * 100)}%`; bar.title = `${day.completions} completion${day.completions === 1 ? "" : "s"}`; track.append(bar); col.append(track, element("small", "", new Date(`${day.date}T00:00:00Z`).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" }))); chart.append(col); });
+      $("#progressTrackingSince").textContent = p.activity?.tracking_since ? `Tracking since ${formatDate(p.activity.tracking_since)} · times shown in UTC` : "Activity appears here after you complete and mark a roadmap item.";
+      const items = $("#completedItems"); items.replaceChildren(); if (!(p.completed_items || []).length) items.append(element("p", "empty-state", "No roadmap items marked complete yet. Choose a roadmap and check off what you finish.")); else p.completed_items.forEach(item => { const row = element("div", "completed-item"); row.append(element("span", "", "✓"), element("b", "", `${item.career || "Career"} · ${item.stage || "Stage"} · ${item.title}`)); items.append(row); });
+    } catch (error) { $("#progressSummaryText").textContent = error.message; }
+  }
+  async function initSettings() {
+    const form = $("#settingsForm"); if (!form) return;
+    try { const auth = await api("/api/auth/me"); state.auth = auth; updateUserUI(auth); const settings = auth.settings || {}; $("#settingName").value = auth.user?.name || ""; $("#settingTheme").value = settings.theme || "dark"; $("#settingEducation").value = settings.education_level || ""; $("#settingBranch").value = settings.branch || ""; $("#settingLanguage").value = settings.preferred_language || "English"; $("#settingGoals").value = settings.learning_goals || ""; $("#settingMemoryEnabled").checked = !!settings.memory_enabled; } catch (error) { $("#settingsStatus").textContent = error.message; }
+    form.addEventListener("submit", async event => { event.preventDefault(); const status = $("#settingsStatus"); status.textContent = "Saving…"; const payload = { name: $("#settingName").value, theme: $("#settingTheme").value, education_level: $("#settingEducation").value, branch: $("#settingBranch").value, preferred_language: $("#settingLanguage").value, learning_goals: $("#settingGoals").value, memory_enabled: $("#settingMemoryEnabled").checked }; try { const data = await api("/api/auth/settings", { method: "PUT", body: JSON.stringify(payload) }); status.textContent = "Preferences saved."; state.auth.settings = data.settings; updateUserUI(state.auth); setTheme(data.settings.theme); toast("Preferences saved."); } catch (error) { status.textContent = error.message; } });
+    $("[data-delete-account]")?.addEventListener("click", async () => { if (!confirm("Delete account / clear data? TINA notes, saved chats, and learning records for this profile will be permanently removed.")) return; try { const data = await api("/api/auth/account", { method: "DELETE" }); state.csrf = data.csrf_token || ""; toast("TINA data was cleared."); if (state.auth?.is_authenticated) location.href = "/"; } catch (error) { toast(error.message); } });
+    $("[data-logout]")?.addEventListener("click", async () => { try { const data = await api("/api/auth/logout", { method: "POST" }); state.csrf = data.csrf_token || ""; location.href = "/"; } catch (error) { toast(error.message); } });
+  }
+  function initResources() {
+    const input = $("#resourceSearch"); if (!input) return;
+    const cards = $$(".resource-card"); const paint = () => { const query = input.value.trim().toLowerCase(); let shown = 0; cards.forEach(card => { const visible = !query || `${card.dataset.search} ${card.textContent}`.toLowerCase().includes(query); card.hidden = !visible; if (visible) shown++; }); $("#resourceCount").textContent = `${shown} resource${shown === 1 ? "" : "s"}`; }; input.addEventListener("input", paint);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    initGlobalShell();
+    initDashboard(); initAssistant(); initCareers(); initCareerDetail(); initLearning(); initNotes(); initProgramming(); initPhysics(); initChemistry(); initProjects(); initStudio(); initHackathons(); initProgress(); initSettings(); initResources();
+  });
+})();

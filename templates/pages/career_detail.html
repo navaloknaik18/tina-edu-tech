@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block title %}Career roadmap · TINA AI{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('careers_page') }}">← All career paths</a><div id="careerDetail" data-career-id="{{ career_id }}"><div class="skeleton-card"></div></div>
+{% endblock %}

@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">DISCOVER WHAT FITS YOU</p><h1>Career navigator</h1><p class="muted">Each path includes stages, skills, and projects to help you explore at your own pace.</p></div></div>
+<div class="filter-row"><label class="search-field"><span>⌕</span><input id="careerFilter" type="search" placeholder="Search paths or skills" aria-label="Search career paths"></label><span class="result-count" id="careerCount">Loading career paths…</span></div><section class="career-grid" id="careerGrid" aria-live="polite"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></section>
+{% endblock %}

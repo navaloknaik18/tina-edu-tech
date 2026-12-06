@@ -6,7 +6,7 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from flask import Flask, g, jsonify, request, send_from_directory, session
+from flask import Flask, g, jsonify, render_template, request, send_from_directory, session
 from groq import Groq, APIError
 
 from config import Config
@@ -1164,7 +1164,102 @@ def get_progress_summary(user_id=None):
 
 @app.get("/")
 def home():
+    return render_template("pages/dashboard.html", active_nav="home")
+
+
+def render_page(template, active_nav, title, subtitle=""):
+    return render_template(
+        f"pages/{template}.html",
+        active_nav=active_nav,
+        page_title=title,
+        page_subtitle=subtitle,
+    )
+
+
+@app.get("/classic")
+def classic_workspace():
+    """Keep the original, fully wired single-page workspace available."""
     return send_from_directory(BASE_DIR, "index.html")
+
+
+@app.get("/assistant")
+def assistant_page():
+    return render_page("assistant", "assistant", "TINA AI", "A thoughtful learning companion, ready when you are.")
+
+
+@app.get("/careers")
+def careers_page():
+    return render_page("careers", "careers", "Career navigator", "Explore paths and build a roadmap that fits your goals.")
+
+
+@app.get("/careers/<career_id>")
+def career_detail_page(career_id):
+    return render_template("pages/career_detail.html", active_nav="careers", career_id=career_id)
+
+
+@app.get("/learning")
+def learning_page():
+    return render_page("learning", "learning", "Learning studio", "Find a lesson, explore a topic, and keep your learning moving.")
+
+
+@app.get("/notes")
+def notes_page():
+    return render_page("notes", "notes", "Study notes", "Keep useful ideas and questions together.")
+
+
+@app.get("/programming-lab")
+def programming_page():
+    return render_page("programming", "programming", "Programming lab", "Practice with guided exercises and TINA’s coding coach.")
+
+
+@app.get("/labs/physics")
+def physics_page():
+    return render_page("physics", "labs", "Physics lab", "Explore classroom models with bounded, interactive simulations.")
+
+
+@app.get("/labs/chemistry")
+def chemistry_page():
+    return render_page("chemistry", "labs", "Chemistry lab", "Explore atoms and balance symbolic reactions.")
+
+
+@app.get("/projects")
+def projects_page():
+    return render_page("projects", "projects", "Project studio", "Turn a small idea into a practical learning project.")
+
+
+@app.get("/studio")
+def studio_page():
+    return render_page("studio", "studio", "AI creation studio", "Create with connected tools and see what is available.")
+
+
+@app.get("/jobs")
+def jobs_page():
+    return render_page("jobs", "jobs", "Jobs & internships", "A place for verified opportunities when a trusted feed is connected.")
+
+
+@app.get("/hackathons")
+def hackathons_page():
+    return render_page("hackathons", "hackathons", "Hackathon planner", "Save an official event link and prepare at your own pace.")
+
+
+@app.get("/resources")
+def resources_page():
+    return render_page("resources", "resources", "Resources library", "A focused collection of trusted places to keep learning.")
+
+
+@app.get("/progress")
+def progress_page():
+    return render_page("progress", "progress", "My progress", "See learning activity TINA has actually recorded.")
+
+
+@app.get("/profile")
+def profile_page():
+    return render_page("profile", "profile", "Student profile", "Your learning preferences and account details.")
+
+
+@app.get("/settings")
+def settings_page():
+    return render_page("settings", "settings", "Settings & privacy", "Choose how TINA works for you and manage your data.")
 
 
 @app.get("/style.css")

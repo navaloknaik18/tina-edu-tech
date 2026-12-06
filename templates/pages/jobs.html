@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">CAREER OPPORTUNITIES</p><h1>Jobs &amp; internships</h1><p class="muted">Explore opportunities with a trusted, current source and clear eligibility details.</p></div></div>
+<section class="empty-feature panel"><div class="empty-illustration" aria-hidden="true"><span>◎</span><i></i></div><p class="eyebrow">LISTINGS FEED NOT CONNECTED</p><h2>No verified listings yet</h2><p class="muted">TINA doesn’t currently have a jobs or internships feed connected, so there are no listings to show. We’ll add this space when a trusted source is available.</p><div class="button-row"><a class="button button-primary" href="{{ url_for('careers_page') }}">Explore career paths</a><a class="button button-secondary" href="{{ url_for('resources_page') }}">Browse learning resources</a></div></section>
+{% endblock %}

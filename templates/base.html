@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090c1b">
+  <title>{% block title %}{{ page_title or 'TINA AI' }} · TINA AI{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='portal.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body data-page="{{ active_nav }}">
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <a class="brand" href="{{ url_for('home') }}" aria-label="TINA AI home">
+        <span class="brand-mark">✦</span><span class="brand-copy"><b>TINA</b><small>YOUR LEARNING GUIDE</small></span>
+      </a>
+      <div class="nav-section-label">WORKSPACE</div>
+      <nav class="primary-nav">
+        {% set nav_items = [
+          ('home','Home','⌂','home'), ('assistant','AI assistant','✧','assistant'),
+          ('careers','Career navigator','↗','careers'), ('learning','Learning studio','▤','learning'),
+          ('notes','Study notes','▧','notes'), ('programming','Programming lab','⌘','programming'),
+          ('labs','Learning labs','⚛','labs'), ('projects','Project studio','◈','projects'),
+          ('studio','AI creation studio','✳','studio'), ('jobs','Jobs & internships','◎','jobs'),
+          ('hackathons','Hackathon planner','♢','hackathons'), ('resources','Resources library','▣','resources'),
+          ('progress','My progress','◷','progress')
+        ] %}
+        {% for endpoint,label,glyph,active in nav_items %}
+          {% if endpoint == 'home' %}{% set href = url_for('home') %}
+          {% elif endpoint == 'assistant' %}{% set href = url_for('assistant_page') %}
+          {% elif endpoint == 'careers' %}{% set href = url_for('careers_page') %}
+          {% elif endpoint == 'learning' %}{% set href = url_for('learning_page') %}
+          {% elif endpoint == 'notes' %}{% set href = url_for('notes_page') %}
+          {% elif endpoint == 'programming' %}{% set href = url_for('programming_page') %}
+          {% elif endpoint == 'labs' %}{% set href = url_for('physics_page') %}
+          {% elif endpoint == 'projects' %}{% set href = url_for('projects_page') %}
+          {% elif endpoint == 'studio' %}{% set href = url_for('studio_page') %}
+          {% elif endpoint == 'jobs' %}{% set href = url_for('jobs_page') %}
+          {% elif endpoint == 'hackathons' %}{% set href = url_for('hackathons_page') %}
+          {% elif endpoint == 'resources' %}{% set href = url_for('resources_page') %}
+          {% else %}{% set href = url_for('progress_page') %}{% endif %}
+          <a class="nav-link {{ 'active' if active_nav == active else '' }}" href="{{ href }}" {% if active_nav == active %}aria-current="page"{% endif %}>
+            <span class="nav-glyph" aria-hidden="true">{{ glyph }}</span><span>{{ label }}</span>
+          </a>
+        {% endfor %}
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <a class="nav-link {{ 'active' if active_nav == 'profile' else '' }}" href="{{ url_for('profile_page') }}"><span class="nav-glyph">♙</span><span>Student profile</span></a>
+      <a class="nav-link {{ 'active' if active_nav == 'settings' else '' }}" href="{{ url_for('settings_page') }}"><span class="nav-glyph">⚙</span><span>Settings &amp; privacy</span></a>
+      <div class="sidebar-user">
+        <span class="avatar" data-user-initials>ST</span>
+        <span class="sidebar-user-copy"><b data-user-name>Student</b><small data-user-status>Local profile</small></span>
+        <a class="user-menu-link" href="{{ url_for('profile_page') }}" aria-label="Open student profile">···</a>
+      </div>
+      <a class="classic-link" href="{{ url_for('classic_workspace') }}">Open classic workspace <span aria-hidden="true">↗</span></a>
+    </aside>
+
+    <main class="main-shell">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" type="button" data-sidebar-toggle aria-label="Open navigation">☰</button>
+        <div class="breadcrumb"><span>Workspace</span><span class="crumb-slash">/</span><b>{{ page_title or 'Home' }}</b></div>
+        <div class="topbar-actions">
+          <label class="global-search"><span aria-hidden="true">⌕</span><input type="search" id="globalSearch" placeholder="Search learning, careers..." aria-label="Search this site"><kbd>⌘ K</kbd></label>
+          <button class="icon-button top-notifications" type="button" data-notifications aria-label="Notifications" title="Notifications">♧</button>
+          <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Toggle theme" title="Toggle light/dark theme">◐</button>
+          <a class="top-profile" href="{{ url_for('profile_page') }}"><span class="avatar avatar-small" data-user-initials>ST</span><span data-user-name>Student</span><span class="chevron">⌄</span></a>
+        </div>
+      </header>
+      <div class="mobile-overlay" data-sidebar-close hidden></div>
+      <section class="page-wrap">
+        {% block content %}{% endblock %}
+      </section>
+      <footer class="site-footer"><span>✦ TINA AI</span><span>Your Intelligent Navigation Assistant</span><a href="{{ url_for('settings_page') }}">Privacy &amp; settings</a></footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="popover" id="globalPopover" hidden></div>
+  <script src="{{ url_for('static', filename='portal.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
