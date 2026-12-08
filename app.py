@@ -19,6 +19,8 @@ from routes.learning_labs import learning_labs_bp
 from routes.ai_studio import ai_studio_bp
 from routes.hackathons import hackathons_bp
 from routes.discovery import discovery_bp
+from routes.integrations import integrations_bp
+from services.api_manager import api_manager
 
 
 # ============================================================
@@ -39,6 +41,7 @@ app.register_blueprint(learning_labs_bp)
 app.register_blueprint(ai_studio_bp)
 app.register_blueprint(hackathons_bp)
 app.register_blueprint(discovery_bp)
+app.register_blueprint(integrations_bp)
 
 
 def utc_now():
@@ -1355,6 +1358,19 @@ def chat():
     if profile_context:
         system_prompt += "\n\nSTUDENT-APPROVED LEARNING CONTEXT\n" + profile_context
 
+    routed = api_manager.fetch_context_for_chat(
+        message,
+        ai_client=client,
+        model=GROQ_MODEL,
+    )
+    if routed.get("context"):
+        system_prompt += (
+            "\n\nVERIFIED EXTERNAL REFERENCE DATA\n"
+            "Use this retrieved data to support your answer when relevant. "
+            "Only cite URLs explicitly present below and do not fabricate additional links or facts:\n"
+            + routed["context"]
+        )
+
     messages = [
         {
             "role": "system",
@@ -1375,6 +1391,7 @@ def chat():
             model=GROQ_MODEL,
             verification_context=(
                 "Student question:\n" + message
+                + ("\n\nRetrieved references:\n" + routed["context"] if routed.get("context") else "")
             )
         )
 
@@ -1383,7 +1400,9 @@ def chat():
             "reply": answer,
             "model": GROQ_MODEL,
             "verification_attempted": True,
-            "verification_succeeded": verified
+            "verification_succeeded": verified,
+            "routed_service": routed.get("intent", "general"),
+            "sources": routed.get("sources", []),
         })
 
     except APIError:

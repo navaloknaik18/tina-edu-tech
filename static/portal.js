@@ -118,7 +118,10 @@
       }).join("");
     }).join("");
   }
-  function addChatMessage(role, content) {
+  function safeHref(url) {
+    return typeof url === "string" && url.startsWith("https://") ? url : "#";
+  }
+  function addChatMessage(role, content, sources = []) {
     const list = $("#chatMessages"); if (!list) return null;
     const row = element("article", `message ${role === "user" ? "user-message" : "tina-message"}`);
     if (role !== "user") row.append(element("span", "message-avatar", "✦"));
@@ -127,6 +130,18 @@
     const text = element("div", "message-body");
     text.innerHTML = safeMarkdown(content);
     body.append(label, text);
+    if (role !== "user" && Array.isArray(sources) && sources.length) {
+      const refBox = element("div", "small-note");
+      refBox.append("Sources: ");
+      sources.forEach((src, index) => {
+        if (!src?.url || !src.url.startsWith("https://")) return;
+        if (index > 0) refBox.append(" · ");
+        const link = element("a", "text-link", src.title || src.provider || "Reference");
+        link.href = safeHref(src.url); link.target = "_blank"; link.rel = "noopener noreferrer";
+        refBox.append(link);
+      });
+      body.append(refBox);
+    }
     if (role !== "user") {
       const tools = element("div", "message-tools");
       const copy = element("button", "", "Copy"); copy.type = "button"; copy.dataset.copyReply = ""; copy.dataset.copyText = content;
@@ -190,7 +205,7 @@
         response = await api("/api/chat", { method: "POST", body: JSON.stringify({ message: prompt, history }) });
       }
       const answer = response.reply || response.answer || response.solution || response.explanation || "TINA didn’t return a response. Please try again.";
-      state.chatHistory.push({ role: "assistant", content: answer }); addChatMessage("assistant", answer); await saveChat();
+      state.chatHistory.push({ role: "assistant", content: answer }); addChatMessage("assistant", answer, response.sources || []); await saveChat();
     } catch (error) {
       addChatMessage("assistant", error.message || "TINA is unavailable right now. Please try again.");
       if (state.chatHistory.at(-1)?.role === "user") state.chatHistory.pop();
@@ -273,18 +288,54 @@
   }
   async function initLearning() {
     const form = $("#videoSearchForm"); if (!form) return;
-    const status = $("#videoSearchStatus"), button = $("#videoSearchButton");
-    try { const data = await api("/api/discovery/status"); if (!data.available) { status.textContent = data.reason || "Video search is unavailable until the server owner configures a provider."; button.disabled = true; } else { button.disabled = false; status.textContent = `Search up to ${data.daily_search_limit} times in the last 24 hours.`; } } catch (error) { status.textContent = error.message; button.disabled = true; }
+    const status = $("#videoSearchStatus"), button = $("#videoSearchButton"), academicBox = $("#academicSearchResults");
+    let youtubeAvailable = false;
+    try {
+      const data = await api("/api/discovery/status");
+      youtubeAvailable = !!data.available;
+      status.textContent = youtubeAvailable
+        ? `YouTube video search + free academic & NASA/Wikimedia discovery ready.`
+        : `Free academic, NASA & Wikimedia media discovery ready. (YouTube video search requires YOUTUBE_API_KEY.)`;
+      button.disabled = false;
+    } catch (error) { status.textContent = error.message; button.disabled = false; }
     form.addEventListener("submit", async event => {
       event.preventDefault(); const query = $("#videoSearchInput").value.trim(); if (!query) return;
-      button.disabled = true; status.textContent = "Searching learning videos…"; $("#videoResults").replaceChildren();
+      button.disabled = true; status.textContent = "Searching learning resources and media…";
+      $("#videoResults").replaceChildren();
+      if (academicBox) { academicBox.replaceChildren(); academicBox.hidden = true; }
       try {
-        const data = await api("/api/discovery/videos", { method: "POST", body: JSON.stringify({ q: query }) });
-        status.textContent = `${data.videos.length} results for “${query}”. ${data.remaining_today} searches remain.`;
-        data.videos.forEach(video => {
-          const card = element("article", "video-card"); const img = element("img"); img.src = video.thumbnail; img.alt = ""; img.loading = "lazy"; const content = element("div"); content.append(element("b", "", video.title), element("small", "", video.channel)); const link = element("a", "text-link", "Watch on YouTube ↗"); link.href = video.url; link.target = "_blank"; link.rel = "noopener noreferrer"; card.append(img, content, link); $("#videoResults").append(card);
+        const tasks = [
+          api(`/api/integrations/academic?q=${encodeURIComponent(query)}`).catch(() => ({ items: [] })),
+          api(`/api/integrations/media?q=${encodeURIComponent(query)}`).catch(() => ({ items: [] })),
+        ];
+        if (youtubeAvailable) tasks.push(api("/api/discovery/videos", { method: "POST", body: JSON.stringify({ q: query }) }).catch(() => ({ videos: [] })));
+        const [acadData, mediaData, ytData] = await Promise.all(tasks);
+        const videos = ytData?.videos || [];
+        const mediaItems = mediaData?.items || [];
+        const acadItems = acadData?.items || [];
+        videos.forEach(video => {
+          const card = element("article", "video-card"); const img = element("img"); img.src = safeHref(video.thumbnail); img.alt = ""; img.loading = "lazy";
+          const content = element("div"); content.append(element("b", "", video.title), element("small", "", video.channel));
+          const link = element("a", "text-link", "Watch on YouTube ↗"); link.href = safeHref(video.url); link.target = "_blank"; link.rel = "noopener noreferrer";
+          card.append(img, content, link); $("#videoResults").append(card);
         });
-        if (!data.videos.length) $("#videoResults").append(element("p", "empty-state", "No videos were returned. Try another topic."));
+        mediaItems.forEach(item => {
+          const card = element("article", "video-card");
+          if (item.thumbnail) { const img = element("img"); img.src = safeHref(item.thumbnail); img.alt = ""; img.loading = "lazy"; card.append(img); }
+          const content = element("div"); content.append(element("b", "", item.title), element("small", "", `${item.source} · ${item.license || "Open media"}`));
+          const link = element("a", "text-link", `Open ${item.kind || "media"} ↗`); link.href = safeHref(item.url); link.target = "_blank"; link.rel = "noopener noreferrer";
+          card.append(content, link); $("#videoResults").append(card);
+        });
+        if (academicBox && acadItems.length) {
+          academicBox.hidden = false;
+          acadItems.forEach(res => {
+            const card = element("a", "resource-card"); card.href = safeHref(res.url); card.target = "_blank"; card.rel = "noopener noreferrer";
+            card.append(element("span", "eyebrow", `${res.subject || "ACADEMIC"} · ${res.source}`), element("b", "", res.title), element("small", "", res.description || ""), element("i", "", "Open reference ↗"));
+            academicBox.append(card);
+          });
+        }
+        const total = videos.length + mediaItems.length + acadItems.length;
+        status.textContent = total ? `Found ${total} learning results for “${query}”.` : `No results returned for “${query}”. Try another topic.`;
       } catch (error) { status.textContent = error.message; }
       finally { button.disabled = false; }
     });
@@ -305,6 +356,27 @@
     $("#noteForm")?.addEventListener("submit", async event => { event.preventDefault(); const id = $("#noteId").value; const payload = { title: $("#noteTitle").value, subject: $("#noteSubject").value, body: $("#noteBody").value }; try { const data = await api(id ? `/api/notes/${encodeURIComponent(id)}` : "/api/notes", { method: id ? "PUT" : "POST", body: JSON.stringify(payload) }); state.notes = [data.note, ...state.notes.filter(note => String(note.id) !== String(data.note.id))]; $("#noteId").value = data.note.id; $("#noteUpdatedAt").textContent = `Updated ${formatDate(data.note.updated_at)}`; $("[data-note-delete]").hidden = false; $("[data-note-explain]").disabled = false; renderNotesList(); toast("Note saved."); } catch (error) { toast(error.message); } });
   }
 
+  async function loadProgrammingDocs(query, language = "") {
+    const box = $("#codingDocsResults"); if (!box) return;
+    box.replaceChildren(element("p", "small-note", "Loading programming documentation and contests…"));
+    try {
+      const data = await api(`/api/integrations/programming?q=${encodeURIComponent(query)}&language=${encodeURIComponent(language)}`);
+      box.replaceChildren();
+      (data.resources || []).forEach(res => {
+        const row = element("div", "recent-item"); row.append(element("span", "recent-dot", "⌘"));
+        const copy = element("div"); copy.append(element("b", "", res.title), element("small", "", `${res.source} · ${res.summary || ""}`));
+        const link = element("a", "", "Open"); link.href = safeHref(res.url); link.target = "_blank"; link.rel = "noopener noreferrer";
+        row.append(copy, link); box.append(row);
+      });
+      (data.contests || []).slice(0, 3).forEach(contest => {
+        const row = element("div", "recent-item"); row.append(element("span", "recent-dot", "♢"));
+        const copy = element("div"); copy.append(element("b", "", contest.title), element("small", "", `Codeforces · ${contest.start_time} (${contest.duration_minutes} min)`));
+        const link = element("a", "", "Contest"); link.href = safeHref(contest.url); link.target = "_blank"; link.rel = "noopener noreferrer";
+        row.append(copy, link); box.append(row);
+      });
+      if (!box.children.length) box.append(element("p", "small-note", "No documentation matched that query."));
+    } catch (error) { box.replaceChildren(element("p", "small-note", error.message)); }
+  }
   async function initProgramming() {
     const list = $("#codingExerciseList"); if (!list) return;
     const status = $("#codingStatus");
@@ -315,6 +387,11 @@
       filter.addEventListener("change", paint); paint();
       $$("[data-coach]").forEach(button => button.addEventListener("click", () => coach(button.dataset.coach)));
       $("#saveCodeButton")?.addEventListener("click", saveCode);
+      $("#codingDocsBtn")?.addEventListener("click", () => {
+        const q = $("#codingDocsQuery")?.value.trim() || state.selectedExercise?.title || "python";
+        loadProgrammingDocs(q, state.selectedExercise?.language || $("#codingLanguageFilter")?.value || "");
+      });
+      loadProgrammingDocs("", "");
     } catch (error) { status.textContent = error.message; }
   }
   async function chooseExercise(exercise) {
@@ -322,6 +399,8 @@
     $("#saveCodeButton").disabled = false; $$("[data-coach]").forEach(button => { button.disabled = false; });
     try { const data = await api(`/api/lab/exercises/${encodeURIComponent(exercise.id)}/work`); $("#codingEditor").value = data.code; } catch (error) { $("#codingEditor").value = exercise.starter_code || ""; toast(error.message); }
     $$(".exercise-option").forEach(button => button.classList.toggle("active", button.querySelector("b")?.textContent === exercise.title));
+    if ($("#codingDocsQuery")) $("#codingDocsQuery").value = exercise.title;
+    loadProgrammingDocs(exercise.title, exercise.language);
   }
   async function saveCode() { if (!state.selectedExercise) return; try { await api(`/api/lab/exercises/${encodeURIComponent(state.selectedExercise.id)}/work`, { method: "PUT", body: JSON.stringify({ code: $("#codingEditor").value }) }); $("#codingStatus").textContent = "Your work is saved to your TINA account."; toast("Code saved."); } catch (error) { toast(error.message); } }
   async function coach(action) { if (!state.selectedExercise) return; const reply = $("#codingCoachReply"); reply.textContent = "TINA is preparing a response…"; try { const data = await api("/api/lab/coach", { method: "POST", body: JSON.stringify({ exercise_id: state.selectedExercise.id, action, code: $("#codingEditor").value, question: $("#codingQuestion").value }) }); reply.textContent = data.reply; } catch (error) { reply.textContent = error.message; } }
@@ -329,12 +408,27 @@
   async function initPhysics() {
     if (!$("#physicsSimulation")) return; await loadLabs(); const select = $("#physicsSimulation"), catalog = state.labCatalog?.physics || [];
     catalog.forEach(sim => { const option = element("option", "", sim.title); option.value = sim.id; select.append(option); });
-    function render() { const sim = catalog.find(item => item.id === select.value); if (!sim) return; $("#physicsTitle").textContent = sim.title; $("#physicsDescription").textContent = sim.description; $("#physicsFormula").textContent = `Model: ${sim.formula}`; const fields = $("#physicsParameters"); fields.replaceChildren(); sim.fields.forEach(field => { const label = element("label", "field-label", field.label); const input = element("input"); input.type = "number"; input.id = `physics-${field.id}`; input.min = field.min; input.max = field.max; input.step = field.step; input.value = field.default; label.append(input); fields.append(label); }); $("#physicsResult").textContent = "Adjust values and run the simulation to see calculated results."; $("#markPhysicsExplored").disabled = true; $("[data-ask-physics]").disabled = true; }
+    function render() { const sim = catalog.find(item => item.id === select.value); if (!sim) return; $("#physicsTitle").textContent = sim.title; $("#physicsDescription").textContent = sim.description; $("#physicsFormula").textContent = `Model: ${sim.formula}`; const fields = $("#physicsParameters"); fields.replaceChildren(); sim.fields.forEach(field => { const label = element("label", "field-label", field.label); const input = element("input"); input.type = "number"; input.id = `physics-${field.id}`; input.min = field.min; input.max = field.max; input.step = field.step; input.value = field.default; label.append(input); fields.append(label); }); $("#physicsResult").textContent = "Adjust values and run the simulation to see calculated results."; $("#markPhysicsExplored").disabled = true; $("[data-ask-physics]").disabled = true; if ($("#physicsRefResult")) { $("#physicsRefResult").hidden = true; $("#physicsRefResult").replaceChildren(); } }
     select.addEventListener("change", render); render();
     let lastResult;
     $("#runPhysicsSimulation")?.addEventListener("click", async () => { const sim = catalog.find(item => item.id === select.value); const parameters = Object.fromEntries(sim.fields.map(field => [field.id, Number($(`#physics-${field.id}`).value)])); try { const data = await api("/api/labs/physics/simulate", { method: "POST", body: JSON.stringify({ simulation_id: sim.id, parameters }) }); lastResult = data; $("#physicsResult").textContent = `${data.explanation}\n\n${Object.entries(data.results).map(([key, value]) => `${key.replaceAll("_", " ")}: ${value}`).join("\n")}`; $("#markPhysicsExplored").disabled = false; $("[data-ask-physics]").disabled = false; } catch (error) { $("#physicsResult").textContent = error.message; } });
     $("#markPhysicsExplored")?.addEventListener("click", async () => { try { await api("/api/labs/completions", { method: "POST", body: JSON.stringify({ module: "physics", activity_id: select.value }) }); toast("Exploration marked. This is student-reported activity."); } catch (error) { toast(error.message); } });
     $("[data-ask-physics]")?.addEventListener("click", () => { if (lastResult) location.href = `/assistant?q=${encodeURIComponent(`Explain this physics simulation result in student-friendly steps: ${JSON.stringify(lastResult)}`)}`; });
+    $("#physicsRefBtn")?.addEventListener("click", async () => {
+      const box = $("#physicsRefResult"); if (!box) return;
+      const sim = catalog.find(item => item.id === select.value);
+      box.hidden = false; box.replaceChildren(element("p", "small-note", "Loading physics references…"));
+      try {
+        const data = await api(`/api/integrations/academic?q=${encodeURIComponent(sim?.title || "physics")}&subject=physics`);
+        box.replaceChildren();
+        (data.items || []).forEach(item => {
+          const row = element("div", "recent-item"); row.append(element("span", "recent-dot", "⚛"));
+          const copy = element("div"); copy.append(element("b", "", item.title), element("small", "", item.description));
+          const link = element("a", "", item.source || "Open"); link.href = safeHref(item.url); link.target = "_blank"; link.rel = "noopener noreferrer";
+          row.append(copy, link); box.append(row);
+        });
+      } catch (error) { box.replaceChildren(element("p", "small-note", error.message)); }
+    });
   }
   async function initChemistry() {
     if (!$("#atomPanel")) return; await loadLabs(); const catalog = state.labCatalog?.chemistry || {};
@@ -347,6 +441,16 @@
     reactionSelect?.addEventListener("change", renderReaction); renderReaction(); let reactionResult;
     $("#checkReactionButton")?.addEventListener("click", async () => { const reaction = catalog.reactions.find(item => item.id === reactionSelect.value); const coefficients = reaction.equation.map((_, index) => Number($(`#coef-${index}`).value)); try { const data = await api("/api/labs/chemistry/balance", { method: "POST", body: JSON.stringify({ reaction_id: reaction.id, coefficients }) }); reactionResult = data; $("#reactionResult").textContent = data.feedback + (data.atoms_per_side ? `\nAtom counts: ${JSON.stringify(data.atoms_per_side)}` : ""); $("[data-ask-reaction]").disabled = false; } catch (error) { $("#reactionResult").textContent = error.message; } });
     $("[data-ask-reaction]")?.addEventListener("click", () => { if (reactionResult) location.href = `/assistant?q=${encodeURIComponent(`Help me understand my chemical equation balance result: ${JSON.stringify(reactionResult)}`)}`; });
+    $("#chemLookupBtn")?.addEventListener("click", async () => {
+      const q = $("#chemLookupInput")?.value.trim(); const out = $("#chemLookupResult");
+      if (!q || !out) return;
+      out.textContent = "Looking up compound in PubChem…";
+      try {
+        const data = await api(`/api/integrations/academic?q=${encodeURIComponent(q)}&subject=chemistry`);
+        const lines = (data.items || []).map(item => `${item.title} [${item.source}]\n${item.description}\nReference: ${item.url}`);
+        out.textContent = lines.length ? lines.join("\n\n") : "No compound data found.";
+      } catch (error) { out.textContent = error.message; }
+    });
   }
 
   function initProjects() {
@@ -396,13 +500,139 @@
     $("[data-delete-account]")?.addEventListener("click", async () => { if (!confirm("Delete account / clear data? TINA notes, saved chats, and learning records for this profile will be permanently removed.")) return; try { const data = await api("/api/auth/account", { method: "DELETE" }); state.csrf = data.csrf_token || ""; toast("TINA data was cleared."); if (state.auth?.is_authenticated) location.href = "/"; } catch (error) { toast(error.message); } });
     $("[data-logout]")?.addEventListener("click", async () => { try { const data = await api("/api/auth/logout", { method: "POST" }); state.csrf = data.csrf_token || ""; location.href = "/"; } catch (error) { toast(error.message); } });
   }
+  async function initJobs() {
+    const grid = $("#jobsGrid"); if (!grid) return;
+    const empty = $("#jobsEmptyFallback"), count = $("#jobsCount"), input = $("#jobSearchInput"), loc = $("#jobLocationSelect"), btn = $("#jobsSearchBtn");
+    async function loadJobs() {
+      const q = input?.value.trim() || "";
+      const locationVal = loc?.value || "India";
+      const remote = locationVal === "Remote" ? "1" : "0";
+      if (count) count.textContent = "Loading opportunities…";
+      try {
+        const data = await api(`/api/integrations/careers/jobs?q=${encodeURIComponent(q)}&location=${encodeURIComponent(locationVal)}&remote=${remote}`);
+        const jobs = data.jobs || [];
+        grid.replaceChildren();
+        if (!jobs.length) {
+          grid.hidden = true; if (empty) empty.hidden = false;
+          if (count) count.textContent = "0 listings found";
+          return;
+        }
+        if (empty) empty.hidden = true;
+        grid.hidden = false;
+        if (count) count.textContent = `${jobs.length} live listings · ${(data.providers || []).join(", ")}`;
+        jobs.forEach(job => {
+          const card = element("article", "career-card");
+          const top = element("div", "career-card-top");
+          top.append(element("span", "career-icon", "◎"), element("span", "level-badge", job.remote ? "REMOTE" : job.source.toUpperCase()));
+          card.append(top, element("p", "eyebrow", `${job.company} · ${job.source}`), element("h2", "", job.title), element("p", "muted", job.location || "See listing"));
+          const meta = element("div", "career-meta");
+          (job.tags || []).slice(0, 3).forEach(tag => meta.append(element("span", "", tag)));
+          if (job.published_at) meta.append(element("span", "", formatDate(job.published_at)));
+          card.append(meta);
+          const link = element("a", "text-link", "View listing ↗"); link.href = safeHref(job.url); link.target = "_blank"; link.rel = "noopener noreferrer";
+          card.append(link); grid.append(card);
+        });
+      } catch (error) {
+        grid.hidden = true; if (empty) empty.hidden = false;
+        if (count) count.textContent = error.message;
+      }
+    }
+    btn?.addEventListener("click", loadJobs);
+    input?.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); loadJobs(); } });
+    loc?.addEventListener("change", loadJobs);
+    loadJobs();
+  }
   function initResources() {
     const input = $("#resourceSearch"); if (!input) return;
-    const cards = $$(".resource-card"); const paint = () => { const query = input.value.trim().toLowerCase(); let shown = 0; cards.forEach(card => { const visible = !query || `${card.dataset.search} ${card.textContent}`.toLowerCase().includes(query); card.hidden = !visible; if (visible) shown++; }); $("#resourceCount").textContent = `${shown} resource${shown === 1 ? "" : "s"}`; }; input.addEventListener("input", paint);
+    const cards = $$("#resourceGrid .resource-card"), liveGrid = $("#liveResourceGrid"), liveStatus = $("#liveResourceStatus"), liveBtn = $("#resourceLiveSearchBtn"), staticGrid = $("#resourceGrid");
+    let activeTab = "curated";
+    const filterCurated = () => {
+      const query = input.value.trim().toLowerCase(); let shown = 0;
+      cards.forEach(card => { const visible = !query || `${card.dataset.search} ${card.textContent}`.toLowerCase().includes(query); card.hidden = !visible; if (visible) shown++; });
+      $("#resourceCount").textContent = `${shown} resource${shown === 1 ? "" : "s"}`;
+    };
+    async function runLiveTab() {
+      if (!liveGrid || !liveStatus) return;
+      const q = input.value.trim();
+      if (activeTab === "curated") {
+        if (staticGrid) staticGrid.hidden = false;
+        liveGrid.hidden = true; liveStatus.hidden = true;
+        if (liveBtn) liveBtn.hidden = true;
+        filterCurated(); return;
+      }
+      if (staticGrid) staticGrid.hidden = true;
+      liveGrid.hidden = false; liveStatus.hidden = false;
+      if (liveBtn) liveBtn.hidden = false;
+      liveGrid.replaceChildren();
+      if (activeTab === "weather" && !q) {
+        liveStatus.textContent = "Enter a city name (e.g. Hyderabad, Bengaluru, Delhi) and click Search live APIs. TINA only fetches weather for a location you provide.";
+        $("#resourceCount").textContent = "Location required";
+        return;
+      }
+      if (activeTab !== "news" && !q) {
+        const defaults = { academic: "Newton's laws", books: "machine learning", media: "solar system" };
+        input.value = defaults[activeTab] || "science";
+      }
+      const query = input.value.trim();
+      liveStatus.textContent = "Fetching live results…";
+      try {
+        if (activeTab === "academic") {
+          const data = await api(`/api/integrations/academic?q=${encodeURIComponent(query)}`);
+          (data.items || []).forEach(item => {
+            const card = element("a", "resource-card"); card.href = safeHref(item.url); card.target = "_blank"; card.rel = "noopener noreferrer";
+            card.append(element("span", "eyebrow", `${item.subject} · ${item.source}`), element("b", "", item.title), element("small", "", item.description || ""), element("i", "", "Open reference ↗"));
+            liveGrid.append(card);
+          });
+        } else if (activeTab === "books") {
+          const data = await api(`/api/integrations/books?q=${encodeURIComponent(query)}`);
+          (data.items || []).forEach(item => {
+            const card = element("a", "resource-card"); card.href = safeHref(item.url); card.target = "_blank"; card.rel = "noopener noreferrer";
+            card.append(element("span", "eyebrow", `${item.kind.toUpperCase()} · ${item.source}${item.year ? ` · ${item.year}` : ""}`), element("b", "", item.title), element("small", "", `${item.authors} — ${item.summary}`), element("i", "", "Read / view ↗"));
+            liveGrid.append(card);
+          });
+        } else if (activeTab === "news") {
+          const data = await api(`/api/integrations/news?q=${encodeURIComponent(query)}`);
+          (data.articles || []).forEach(art => {
+            const card = element("a", "resource-card"); card.href = safeHref(art.url); card.target = "_blank"; card.rel = "noopener noreferrer";
+            card.append(element("span", "eyebrow", `${art.category} · ${art.source}`), element("b", "", art.title), element("small", "", `${art.published_at ? formatDate(art.published_at) + " · " : ""}${art.summary || ""}`), element("i", "", "Read article ↗"));
+            liveGrid.append(card);
+          });
+        } else if (activeTab === "weather") {
+          const data = await api(`/api/integrations/weather?location=${encodeURIComponent(query)}`);
+          const w = data.weather, aq = data.air_quality || {}, ag = data.agriculture || {};
+          const wCard = element("article", "resource-card");
+          wCard.append(element("span", "eyebrow", "WEATHER · OPEN-METEO"), element("b", "", data.location.name), element("small", "", `${w.condition} · ${w.temperature_c}°C (feels ${w.feels_like_c}°C) · Humidity ${w.humidity_pct}% · Wind ${w.wind_speed_kmh} km/h`), element("i", "", `Observed ${w.observed_at || "now"}`));
+          liveGrid.append(wCard);
+          const aqCard = element("article", "resource-card");
+          aqCard.append(element("span", "eyebrow", "ENVIRONMENT & AGRICULTURE"), element("b", "", "Air Quality & Soil Metrics"), element("small", "", `AQI: ${aq.european_aqi ?? "N/A"} · PM2.5: ${aq.pm2_5 ?? "N/A"} · Soil Temp: ${ag.surface_soil_temp_c ?? "N/A"}°C · Soil Moisture: ${ag.surface_soil_moisture_m3_m3 ?? "N/A"} m³/m³ · Solar: ${ag.nasa_solar_irradiance_kwh_m2_day ?? "N/A"} kWh/m²/day`), element("i", "", "Open-Meteo + NASA POWER"));
+          liveGrid.append(aqCard);
+        } else if (activeTab === "media") {
+          const data = await api(`/api/integrations/media?q=${encodeURIComponent(query)}`);
+          (data.items || []).forEach(item => {
+            const card = element("a", "video-card"); card.href = safeHref(item.url); card.target = "_blank"; card.rel = "noopener noreferrer";
+            if (item.thumbnail) { const img = element("img"); img.src = safeHref(item.thumbnail); img.alt = ""; img.loading = "lazy"; card.append(img); }
+            const content = element("div"); content.append(element("b", "", item.title), element("small", "", `${item.source} · ${item.license}`));
+            card.append(content, element("span", "text-link", `Open ${item.kind} ↗`));
+            liveGrid.append(card);
+          });
+        }
+        const count = liveGrid.children.length;
+        liveStatus.textContent = count ? `Loaded ${count} live results.` : "No live results found for that query.";
+        $("#resourceCount").textContent = `${count} live result${count === 1 ? "" : "s"}`;
+      } catch (error) { liveStatus.textContent = error.message; $("#resourceCount").textContent = "0 results"; }
+    }
+    $$("[data-res-tab]").forEach(btn => btn.addEventListener("click", () => {
+      activeTab = btn.dataset.resTab;
+      $$("[data-res-tab]").forEach(t => t.classList.toggle("active", t === btn));
+      runLiveTab();
+    }));
+    input.addEventListener("input", () => { if (activeTab === "curated") filterCurated(); });
+    input.addEventListener("keydown", e => { if (e.key === "Enter" && activeTab !== "curated") { e.preventDefault(); runLiveTab(); } });
+    liveBtn?.addEventListener("click", runLiveTab);
   }
 
   document.addEventListener("DOMContentLoaded", () => {
     initGlobalShell();
-    initDashboard(); initAssistant(); initCareers(); initCareerDetail(); initLearning(); initNotes(); initProgramming(); initPhysics(); initChemistry(); initProjects(); initStudio(); initHackathons(); initProgress(); initSettings(); initResources();
+    initDashboard(); initAssistant(); initCareers(); initCareerDetail(); initLearning(); initNotes(); initProgramming(); initPhysics(); initChemistry(); initProjects(); initStudio(); initHackathons(); initProgress(); initSettings(); initResources(); initJobs();
   });
 })();
