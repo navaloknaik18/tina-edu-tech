@@ -6,13 +6,18 @@ import os
 import secrets
 from datetime import datetime, timezone
 
+from collections import defaultdict
+import time
 from flask import Flask, g, jsonify, request, send_from_directory, session
-from groq import Groq, APIError
+from groq import APIConnectionError, APIError, APITimeoutError, Groq, NotFoundError, RateLimitError
 
 from config import Config
 from db.connection import get_db, close_db
 from db.migrations import init_db
 from routes.auth import auth_bp, init_oauth
+from routes.integrations import integrations_bp
+from routes.notes import notes_bp
+from services.edu_apis import retrieve_educational_context
 
 
 # ============================================================
@@ -27,6 +32,8 @@ app.config.from_object(Config)
 app.teardown_appcontext(close_db)
 init_oauth(app)
 app.register_blueprint(auth_bp)
+app.register_blueprint(integrations_bp)
+app.register_blueprint(notes_bp)
 
 
 def utc_now():
@@ -70,7 +77,27 @@ AI_TEMPERATURE = Config.AI_TEMPERATURE
 MAX_HISTORY_MESSAGES = Config.MAX_HISTORY_MESSAGES
 MAX_QUESTION_LENGTH = Config.MAX_QUESTION_LENGTH
 
-client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
+client = Groq(api_key=GROQ_API_KEY, timeout=30.0) if GROQ_API_KEY else None
+DEFAULT_TEXT_FALLBACK_MODEL = "openai/gpt-oss-20b"
+DEFAULT_VISION_FALLBACK_MODEL = "qwen/qwen3.8-27b"
+_AI_RATE_WINDOWS = defaultdict(list)
+AI_RATE_LIMIT_PER_MIN = 20
+
+
+def check_ai_rate_limit():
+    """Return an error response if the caller exceeds AI requests/minute."""
+    key = f"{current_user_id()}:{request.remote_addr or 'local'}"
+    now = time.monotonic()
+    recent = [t for t in _AI_RATE_WINDOWS[key] if now - t < 60.0]
+    if len(recent) >= AI_RATE_LIMIT_PER_MIN:
+        _AI_RATE_WINDOWS[key] = recent
+        return error_response(
+            "You are sending requests too quickly. Please wait a minute and try again.",
+            429,
+        )
+    recent.append(now)
+    _AI_RATE_WINDOWS[key] = recent
+    return None
 # ==========================================================
 # IMAGE UNDERSTANDING
 # ==========================================================
@@ -88,6 +115,10 @@ def solve_image():
             "Groq API key is not configured. Check your .env file.",
             503
         )
+
+    rate_err = check_ai_rate_limit()
+    if rate_err is not None:
+        return rate_err
 
     uploaded_file = request.files.get("image")
 
@@ -216,7 +247,8 @@ Never invent unreadable values or text.
             verification_context=(
                 "Student's image question:\n"
                 + question
-            )
+            ),
+            fallback_model=DEFAULT_VISION_FALLBACK_MODEL,
         )
 
         return jsonify({
@@ -813,6 +845,59 @@ def clean_text(value, max_length=4000):
         return ""
 
     return value.strip()[:max_length]
+
+
+def get_personalized_system_prompt(user_id=None):
+    """Build SYSTEM_PROMPT enriched with the student's saved learning profile."""
+    uid = user_id if user_id is not None else current_user_id()
+    try:
+        row = get_db().execute(
+            """
+            SELECT education_level, branch, preferred_language, learning_goals
+            FROM user_settings
+            WHERE user_id = ?
+            """,
+            (uid,),
+        ).fetchone()
+    except Exception:
+        row = None
+
+    if not row:
+        return SYSTEM_PROMPT
+
+    profile_parts = []
+    if row["education_level"]:
+        profile_parts.append(f"- Education level: {row['education_level']}")
+    if row["branch"]:
+        profile_parts.append(f"- Branch / Stream: {row['branch']}")
+    if row["preferred_language"]:
+        profile_parts.append(f"- Preferred language: {row['preferred_language']}")
+    if row["learning_goals"]:
+        profile_parts.append(f"- Learning goals: {row['learning_goals']}")
+
+    if not profile_parts:
+        return SYSTEM_PROMPT
+
+    return (
+        SYSTEM_PROMPT
+        + "\n\nSTUDENT PROFILE (adapt depth, examples, and language accordingly):\n"
+        + "\n".join(profile_parts)
+    )
+
+
+def format_retrieved_sources_context(sources):
+    """Format external API sources for injection into the LLM prompt."""
+    if not sources:
+        return ""
+    lines = [
+        "VERIFIED EXTERNAL REFERENCE CONTEXT (use when relevant and cite the exact URLs; never invent extra URLs):"
+    ]
+    for idx, src in enumerate(sources, start=1):
+        lines.append(
+            f"[{idx}] ({src.get('provider', 'Source')}) {src.get('title', '')}: "
+            f"{src.get('summary', '')} | URL: {src.get('url', '')}"
+        )
+    return "\n".join(lines)
 def build_chat_history(raw_history):
     """
     Safely prepare conversation history for Groq.
@@ -845,20 +930,39 @@ def build_chat_history(raw_history):
 def generate_verified_answer(
     messages,
     model=None,
-    verification_context=""
+    verification_context="",
+    fallback_model=DEFAULT_TEXT_FALLBACK_MODEL,
 ):
     """
     Generate an answer and ask a second AI call to review it.
+    Automatically falls back if the configured model is unavailable.
     """
 
     answer_model = model or GROQ_MODEL
 
-    completion = client.chat.completions.create(
-        model=answer_model,
-        messages=messages,
-        max_completion_tokens=3000,
-        temperature=AI_TEMPERATURE
-    )
+    try:
+        completion = client.chat.completions.create(
+            model=answer_model,
+            messages=messages,
+            max_completion_tokens=3000,
+            temperature=AI_TEMPERATURE
+        )
+    except NotFoundError:
+        if fallback_model and answer_model != fallback_model:
+            app.logger.warning(
+                "Groq model '%s' not found; falling back to '%s'",
+                answer_model,
+                fallback_model,
+            )
+            answer_model = fallback_model
+            completion = client.chat.completions.create(
+                model=answer_model,
+                messages=messages,
+                max_completion_tokens=3000,
+                temperature=AI_TEMPERATURE
+            )
+        else:
+            raise
 
     answer = (
         completion.choices[0].message.content or ""
@@ -908,8 +1012,9 @@ Do not mention internal review instructions.
     ]
 
     try:
+        review_model = GROQ_VERIFY_MODEL if GROQ_VERIFY_MODEL != model or answer_model == model else answer_model
         review = client.chat.completions.create(
-            model=GROQ_VERIFY_MODEL,
+            model=review_model,
             messages=review_messages,
             max_completion_tokens=3000,
             temperature=0.1
@@ -1088,6 +1193,10 @@ def chat():
             503
         )
 
+    rate_err = check_ai_rate_limit()
+    if rate_err is not None:
+        return rate_err
+
     data = parse_json_object()
 
     if data is None:
@@ -1118,12 +1227,23 @@ def chat():
         data.get("history", [])
     )
 
+    uid = current_user_id()
+    system_prompt = get_personalized_system_prompt(uid)
+    sources = retrieve_educational_context(message)
+    sources_context = format_retrieved_sources_context(sources)
+
     messages = [
         {
             "role": "system",
-            "content": SYSTEM_PROMPT
+            "content": system_prompt
         }
     ]
+
+    if sources_context:
+        messages.append({
+            "role": "system",
+            "content": sources_context
+        })
 
     messages.extend(history)
 
@@ -1133,21 +1253,45 @@ def chat():
     })
 
     try:
+        verification_ctx = "Student question:\n" + message
+        if sources_context:
+            verification_ctx += "\n\n" + sources_context
+
         answer, verified = generate_verified_answer(
             messages=messages,
             model=GROQ_MODEL,
-            verification_context=(
-                "Student question:\n" + message
-            )
+            verification_context=verification_ctx
         )
 
         return jsonify({
             "success": True,
             "reply": answer,
+            "sources": sources,
             "model": GROQ_MODEL,
             "verification_attempted": True,
             "verification_succeeded": verified
         })
+
+    except RateLimitError:
+        app.logger.warning("Groq rate limit hit on /api/chat")
+        return error_response(
+            "TINA is receiving too many requests right now. Please wait a moment and try again.",
+            429
+        )
+
+    except APITimeoutError:
+        app.logger.warning("Groq request timed out on /api/chat")
+        return error_response(
+            "TINA took too long to respond. Please try again.",
+            504
+        )
+
+    except APIConnectionError:
+        app.logger.warning("Groq connection error on /api/chat")
+        return error_response(
+            "Could not reach the AI service right now. Check your internet connection and try again.",
+            503
+        )
 
     except APIError:
         app.logger.exception(
@@ -1336,6 +1480,69 @@ def delete_chat(chat_id):
     return jsonify({
         "success": True
     })
+
+
+@app.post("/api/notes/generate")
+def generate_ai_note():
+    if client is None:
+        return error_response(
+            "The AI service is not configured. Check your GROQ_API_KEY.",
+            503
+        )
+
+    data = parse_json_object()
+    if data is None:
+        return error_response("Send a valid JSON request.")
+
+    topic = clean_text(data.get("topic"), 300)
+    subject = clean_text(data.get("subject"), 60) or "General"
+    source_text = clean_text(data.get("source_text"), 3500)
+
+    if not topic and not source_text:
+        return error_response("Provide a topic or text to generate study notes.")
+
+    uid = current_user_id()
+    system_prompt = get_personalized_system_prompt(uid)
+    user_prompt = (
+        f"Create concise, well-structured student study notes for subject '{subject}'.\n"
+        f"Topic: {topic or 'Summary of provided content'}\n"
+        + (f"\nReference material:\n{source_text}\n" if source_text else "")
+        + "\nInclude: Key Concepts, Formulas/Rules (if applicable), Example, and Quick Revision Bullet Points."
+    )
+
+    try:
+        completion = client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            max_completion_tokens=2000,
+            temperature=0.2,
+        )
+        content = (completion.choices[0].message.content or "").strip()
+        if not content:
+            return error_response("The AI returned empty notes.", 502)
+
+        now = utc_now()
+        title = topic or "AI Study Notes"
+        conn = get_db()
+        cursor = conn.execute(
+            """
+            INSERT INTO notes (user_id, title, subject, content, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (uid, title[:140], subject, content[:20000], now, now),
+        )
+        conn.commit()
+        row = conn.execute(
+            "SELECT id, title, subject, content, created_at, updated_at FROM notes WHERE id = ?",
+            (cursor.lastrowid,),
+        ).fetchone()
+        return jsonify({"success": True, "note": dict(row)}), 201
+    except APIError:
+        app.logger.exception("Groq note generation failed")
+        return error_response("Could not generate study notes right now.", 502)
 
 
 # ============================================================

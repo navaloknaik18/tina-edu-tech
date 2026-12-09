@@ -65,6 +65,16 @@ def init_db(db_path):
                 details TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
+
+            CREATE TABLE IF NOT EXISTS notes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL DEFAULT 1,
+                title TEXT NOT NULL DEFAULT 'Untitled Note',
+                subject TEXT NOT NULL DEFAULT 'General',
+                content TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
         """)
 
         # Migrate existing users table if created before Phase 1
@@ -98,6 +108,9 @@ def init_db(db_path):
 
             CREATE INDEX IF NOT EXISTS idx_progress_user
             ON progress(user_id);
+
+            CREATE INDEX IF NOT EXISTS idx_notes_user_updated
+            ON notes(user_id, updated_at DESC);
         """)
 
         connection.commit()

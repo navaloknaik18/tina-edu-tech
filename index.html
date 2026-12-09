@@ -29,7 +29,8 @@
       <button class="nav-item active" data-screen="homeView">🏠 <span>Home</span></button>
       <button class="nav-item" id="newChatButton">✚ <span>New Chat</span></button>
       <p class="nav-label">EXPLORE</p>
-      <button class="nav-item" data-screen="roadmapsView">♧ <span>Career Roadmaps</span></button>
+      <button class="nav-item" data-screen="roadmapsView">🧭 <span>Career Roadmaps</span></button>
+      <button class="nav-item" data-screen="notesView">📝 <span>Study Notes</span></button>
       <button class="nav-item" data-prompt="Teach me a topic step by step">📖 <span>Learning Studio</span></button>
       <button class="nav-item" data-prompt="Suggest beginner-friendly coding projects">‹/› <span>Project Lab</span></button>
       <button class="nav-item" data-prompt="Recommend free learning resources">📁 <span>Resources</span></button>
@@ -44,11 +45,11 @@
 
     <div class="recent">
       <p class="nav-label">QUICK CHATS</p>
-      <button data-prompt="Give me an AI/ML Engineer roadmap">▣ AI/ML Engineer Roadmap</button>
-      <button data-prompt="Give me a Full Stack Development roadmap">▣ Full Stack Development</button>
-      <button data-prompt="Explain BBA career options">▣ BBA Career Options</button>
-      <button data-prompt="Explain Agriculture Technology careers">▣ Agriculture Technology</button>
-      <button data-prompt="Teach me Python basics">▣ Python Basics</button>
+      <button data-prompt="Give me an AI/ML Engineer roadmap">💬 AI/ML Engineer Roadmap</button>
+      <button data-prompt="Give me a Full Stack Development roadmap">💬 Full Stack Development</button>
+      <button data-prompt="Explain BBA career options">💬 BBA Career Options</button>
+      <button data-prompt="Explain Agriculture Technology careers">💬 Agriculture Technology</button>
+      <button data-prompt="Teach me Python basics">💬 Python Basics</button>
     </div>
 
     <div class="sidebar-bottom">
@@ -84,7 +85,7 @@
              placeholder="⌕ Search or ask TINA..."
              aria-label="Search or ask TINA" maxlength="4000">
 
-      <button class="icon-btn" id="notificationButton" type="button" title="Notifications">♧</button>
+      <button class="icon-btn" id="notificationButton" type="button" title="Notifications">🔔</button>
       <button class="icon-btn" id="themeButton" type="button" title="Toggle dark mode">☾</button>
     </header>
 
@@ -183,7 +184,7 @@
         <!-- ROADMAPS -->
         <section id="roadmapsView" class="content-view" hidden>
           <div class="chat-heading">
-            <div class="mini-logo">♧</div>
+            <div class="mini-logo">🧭</div>
             <div><h2>Career Roadmaps</h2><p>Choose a path and work through it one stage at a time.</p></div>
             <button data-screen="homeView">← Home</button>
           </div>
@@ -200,6 +201,38 @@
             <button data-screen="homeView">← Home</button>
           </div>
           <div id="trackerContent"><p>Loading your progress...</p></div>
+        </section>
+
+        <!-- NOTES WORKSPACE -->
+        <section id="notesView" class="content-view" hidden>
+          <div class="chat-heading">
+            <div class="mini-logo">📝</div>
+            <div><h2>Study Notes</h2><p>Create, organize, and AI-generate personal study notes.</p></div>
+            <button data-screen="homeView">← Home</button>
+          </div>
+
+          <div class="notes-ai-bar">
+            <input type="text" id="aiNoteTopic" maxlength="300" placeholder="Topic for AI study notes (e.g. Binary Search Trees, Photosynthesis)">
+            <input type="text" id="aiNoteSubject" maxlength="60" placeholder="Subject (e.g. DSA, Biology)">
+            <button type="button" id="generateAiNoteBtn" class="primary-btn">✦ Generate Notes</button>
+          </div>
+
+          <form id="noteForm" class="note-editor">
+            <input type="hidden" id="noteIdInput">
+            <div class="note-editor-row">
+              <input type="text" id="noteTitleInput" maxlength="140" placeholder="Note title..." required>
+              <input type="text" id="noteSubjectInput" maxlength="60" placeholder="Subject (e.g. Python, Physics)">
+            </div>
+            <textarea id="noteContentInput" rows="5" maxlength="20000" placeholder="Write your study notes or paste key points..." required></textarea>
+            <div class="note-editor-actions">
+              <button type="submit" class="primary-btn">Save Note</button>
+              <button type="button" id="clearNoteFormBtn" class="secondary-button">Clear</button>
+            </div>
+          </form>
+
+          <div id="notesList" class="notes-list">
+            <p class="status-note">Loading your notes...</p>
+          </div>
         </section>
 
         <!-- COMPOSER -->
@@ -228,8 +261,11 @@
 
             <div class="composer-actions">
               <button type="button" id="attachImageButton" title="Attach an image" aria-label="Attach an image">📎</button>
+              <button type="button" id="voiceMicButton" title="Speak your question" aria-label="Voice input">🎙️</button>
+              <button type="button" id="voiceSpeakToggle" title="Toggle auto-read replies" aria-label="Auto-read replies">🔇</button>
+              <button type="button" id="voiceStopButton" title="Stop speaking" aria-label="Stop speaking" hidden>⏹️</button>
               <button type="button" id="focusInputButton" title="Write a question">＋</button>
-              <button type="button" id="examplePromptButton" title="Insert a roadmap prompt">♧</button>
+              <button type="button" id="examplePromptButton" title="Insert a roadmap prompt">💡</button>
               <span></span>
               <button class="send" type="submit" title="Send message">➤</button>
             </div>
@@ -253,9 +289,9 @@
           <div class="progress"><span id="journeyProgressBar"></span></div>
           <small id="journeyPercent" class="percent">0%</small>
 
-          <button class="right-link" data-screen="roadmapsView"><span>♧</span><div><b>Career Roadmap</b><small>Plan your next step</small></div>›</button>
+          <button class="right-link" data-screen="roadmapsView"><span>🧭</span><div><b>Career Roadmap</b><small>Plan your next step</small></div>›</button>
           <button class="right-link" data-prompt="Teach me something new today"><span>📖</span><div><b>Learning Studio</b><small>Study at your pace</small></div>›</button>
-          <button class="right-link" data-prompt="Help me build a real-world project"><span>♧</span><div><b>Project Lab</b><small>Build real projects</small></div>›</button>
+          <button class="right-link" data-prompt="Help me build a real-world project"><span>🚀</span><div><b>Project Lab</b><small>Build real projects</small></div>›</button>
           <button class="right-link" data-screen="trackerView"><span>◉</span><div><b>Skill Tracker</b><small>Track your progress</small></div>›</button>
         </section>
 
@@ -271,7 +307,7 @@
         </section>
 
         <section class="quote">
-          <span>△</span>
+          <span>✨</span>
           <div><b>Small steps<br>today, big dreams<br>tomorrow.</b><small>– TINA ♡</small></div>
         </section>
       </aside>
@@ -339,6 +375,7 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<script src="/static/voice.js"></script>
 <script>
 "use strict";
 
@@ -606,7 +643,7 @@ function renderMarkdown(markdown) {
 
 /* -------------------- CHAT MESSAGE RENDERING -------------------- */
 
-function addMessage(role, text, imageUrl = null) {
+function addMessage(role, text, imageUrl = null, sources = []) {
   const messages = $("chatMessages");
   if (!messages) return null;
 
@@ -641,6 +678,48 @@ function addMessage(role, text, imageUrl = null) {
     }
   }
 
+  if (role === "assistant" && Array.isArray(sources) && sources.length) {
+    const srcWrap = document.createElement("div");
+    srcWrap.className = "message-sources";
+    const heading = document.createElement("small");
+    heading.textContent = "Verified Sources:";
+    srcWrap.appendChild(heading);
+
+    sources.forEach(src => {
+      if (!src?.url || !/^https?:\/\//i.test(src.url)) return;
+      const link = document.createElement("a");
+      link.href = src.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = `${src.provider ? src.provider + ": " : ""}${src.title || src.url}`;
+      srcWrap.appendChild(link);
+    });
+
+    if (srcWrap.children.length > 1) {
+      content.appendChild(srcWrap);
+    }
+  }
+
+  if (role === "assistant" && text) {
+    const actions = document.createElement("div");
+    actions.className = "message-actions";
+
+    const listenBtn = document.createElement("button");
+    listenBtn.type = "button";
+    listenBtn.className = "msg-action-btn";
+    listenBtn.textContent = "🔊 Listen";
+    listenBtn.addEventListener("click", () => speakAssistantText(text));
+
+    const saveNoteBtn = document.createElement("button");
+    saveNoteBtn.type = "button";
+    saveNoteBtn.className = "msg-action-btn";
+    saveNoteBtn.textContent = "📝 Save Note";
+    saveNoteBtn.addEventListener("click", () => saveTextAsNote(text));
+
+    actions.append(listenBtn, saveNoteBtn);
+    content.appendChild(actions);
+  }
+
   wrapper.append(label, content);
   messages.appendChild(wrapper);
 
@@ -655,7 +734,7 @@ function addMessage(role, text, imageUrl = null) {
 /* -------------------- SCREEN NAVIGATION -------------------- */
 
 function showScreen(screenId) {
-  const screens = ["homeView", "chatView", "roadmapsView", "trackerView"];
+  const screens = ["homeView", "chatView", "roadmapsView", "trackerView", "notesView"];
 
   if (!screens.includes(screenId)) {
     console.error("Unknown screen:", screenId);
@@ -962,7 +1041,10 @@ async function sendMessage(message) {
       throw new Error("TINA returned an empty response.");
     }
 
-    addMessage("assistant", answer);
+    addMessage("assistant", answer, null, data.sources || []);
+    if (window.TINAVoice?.isAutoSpeakEnabled()) {
+      speakAssistantText(answer);
+    }
 
     historyMessages.push({
       role: "user",
@@ -1533,6 +1615,8 @@ document.addEventListener("click", event => {
       openRoadmaps();
     } else if (screen === "trackerView") {
       openTracker();
+    } else if (screen === "notesView") {
+      openNotesView();
     } else {
       showScreen(screen);
     }
@@ -1747,6 +1831,234 @@ $("messageInput").addEventListener("paste", event => {
   }
 });
 
+/* -------------------- VOICE & NOTES WORKSPACE -------------------- */
+
+function getPreferredLanguage() {
+  return $("settingLanguage")?.value || "English";
+}
+
+function updateVoiceButtons() {
+  const toggleBtn = $("voiceSpeakToggle");
+  const stopBtn = $("voiceStopButton");
+  const autoOn = window.TINAVoice?.isAutoSpeakEnabled();
+  if (toggleBtn) {
+    toggleBtn.textContent = autoOn ? "🔊" : "🔇";
+    toggleBtn.classList.toggle("voice-active", Boolean(autoOn));
+    toggleBtn.title = autoOn ? "Auto-read replies: ON" : "Auto-read replies: OFF";
+  }
+  if (stopBtn) {
+    stopBtn.hidden = !(window.TINAVoice?.isSpeaking());
+  }
+}
+
+function speakAssistantText(text) {
+  if (!window.TINAVoice?.supportsSynthesis()) {
+    toast("Text-to-speech is not supported in this browser.");
+    return;
+  }
+  window.TINAVoice.speakText(text, getPreferredLanguage(), speaking => {
+    const stopBtn = $("voiceStopButton");
+    if (stopBtn) stopBtn.hidden = !speaking;
+  });
+}
+
+async function saveTextAsNote(text) {
+  const firstLine = String(text || "").split("\n")[0].replace(/^#+\s*/, "").trim();
+  const title = firstLine.slice(0, 80) || "TINA Study Note";
+  try {
+    await api("/api/notes", {
+      method: "POST",
+      body: JSON.stringify({
+        title,
+        subject: $("settingBranch")?.value.trim() || "General",
+        content: String(text || "").slice(0, 20000)
+      })
+    });
+    toast("Saved to Study Notes!");
+    await loadNotes();
+  } catch (error) {
+    toast(error.message || "Could not save note.");
+  }
+}
+
+function clearNoteForm() {
+  $("noteIdInput").value = "";
+  $("noteTitleInput").value = "";
+  $("noteSubjectInput").value = "";
+  $("noteContentInput").value = "";
+}
+
+async function loadNotes() {
+  const container = $("notesList");
+  if (!container) return;
+
+  try {
+    const data = await api("/api/notes");
+    const notes = Array.isArray(data.notes) ? data.notes : [];
+    container.replaceChildren();
+
+    if (!notes.length) {
+      const empty = document.createElement("p");
+      empty.className = "status-note";
+      empty.textContent = "No study notes yet. Create one above, generate AI notes, or click 'Save Note' on any TINA reply.";
+      container.appendChild(empty);
+      return;
+    }
+
+    notes.forEach(note => {
+      const card = document.createElement("article");
+      card.className = "note-card";
+
+      const head = document.createElement("div");
+      head.className = "note-card-head";
+
+      const titleWrap = document.createElement("div");
+      const titleEl = document.createElement("h3");
+      titleEl.textContent = note.title || "Untitled Note";
+      const badge = document.createElement("span");
+      badge.className = "note-subject-badge";
+      badge.textContent = note.subject || "General";
+      titleWrap.append(titleEl, badge);
+
+      const btns = document.createElement("div");
+      btns.className = "note-card-actions";
+
+      const readBtn = document.createElement("button");
+      readBtn.type = "button";
+      readBtn.className = "msg-action-btn";
+      readBtn.textContent = "🔊 Listen";
+      readBtn.addEventListener("click", () => speakAssistantText(note.content));
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "msg-action-btn";
+      editBtn.textContent = "Edit";
+      editBtn.addEventListener("click", () => {
+        $("noteIdInput").value = String(note.id);
+        $("noteTitleInput").value = note.title || "";
+        $("noteSubjectInput").value = note.subject || "";
+        $("noteContentInput").value = note.content || "";
+        $("noteTitleInput").focus();
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "msg-action-btn danger";
+      delBtn.textContent = "Delete";
+      delBtn.addEventListener("click", async () => {
+        try {
+          await api(`/api/notes/${encodeURIComponent(note.id)}`, { method: "DELETE" });
+          if ($("noteIdInput").value === String(note.id)) clearNoteForm();
+          toast("Note deleted.");
+          await loadNotes();
+        } catch (error) {
+          toast(error.message || "Could not delete note.");
+        }
+      });
+
+      btns.append(readBtn, editBtn, delBtn);
+      head.append(titleWrap, btns);
+
+      const body = document.createElement("div");
+      body.className = "note-card-body";
+      body.innerHTML = renderMarkdown(note.content || "");
+
+      card.append(head, body);
+      container.appendChild(card);
+    });
+  } catch (error) {
+    console.error("Failed to load notes:", error);
+  }
+}
+
+async function openNotesView() {
+  showScreen("notesView");
+  await loadNotes();
+}
+
+$("voiceMicButton")?.addEventListener("click", () => {
+  const micBtn = $("voiceMicButton");
+  window.TINAVoice?.toggleListening({
+    preferredLanguage: getPreferredLanguage(),
+    onStatus: active => {
+      micBtn.classList.toggle("voice-active", active);
+      micBtn.title = active ? "Listening... click to stop" : "Speak your question";
+    },
+    onTranscript: transcript => {
+      $("messageInput").value = transcript;
+    },
+    onError: msg => toast(msg)
+  });
+});
+
+$("voiceSpeakToggle")?.addEventListener("click", () => {
+  if (!window.TINAVoice) return;
+  const next = !window.TINAVoice.isAutoSpeakEnabled();
+  window.TINAVoice.setAutoSpeakEnabled(next);
+  updateVoiceButtons();
+  toast(next ? "Auto-read replies enabled." : "Auto-read replies disabled.");
+});
+
+$("voiceStopButton")?.addEventListener("click", () => {
+  window.TINAVoice?.stopSpeaking();
+  updateVoiceButtons();
+});
+
+$("clearNoteFormBtn")?.addEventListener("click", clearNoteForm);
+
+$("noteForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const idVal = $("noteIdInput").value.trim();
+  const payload = {
+    title: $("noteTitleInput").value.trim(),
+    subject: $("noteSubjectInput").value.trim() || "General",
+    content: $("noteContentInput").value.trim()
+  };
+  if (idVal) payload.id = Number(idVal);
+
+  try {
+    await api("/api/notes", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    clearNoteForm();
+    toast("Note saved.");
+    await loadNotes();
+  } catch (error) {
+    toast(error.message || "Could not save note.");
+  }
+});
+
+$("generateAiNoteBtn")?.addEventListener("click", async () => {
+  const topic = $("aiNoteTopic").value.trim();
+  const subject = $("aiNoteSubject").value.trim() || "General";
+  if (!topic) {
+    toast("Enter a topic for AI study notes.");
+    $("aiNoteTopic").focus();
+    return;
+  }
+
+  const btn = $("generateAiNoteBtn");
+  btn.disabled = true;
+  btn.textContent = "Generating...";
+  try {
+    await api("/api/notes/generate", {
+      method: "POST",
+      body: JSON.stringify({ topic, subject })
+    });
+    $("aiNoteTopic").value = "";
+    toast("AI study notes created!");
+    await loadNotes();
+  } catch (error) {
+    toast(error.message || "Could not generate notes.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "✦ Generate Notes";
+  }
+});
+
+updateVoiceButtons();
+
 /* -------------------- INITIALIZE -------------------- */
 
 async function initializeTINA() {
@@ -1757,7 +2069,8 @@ async function initializeTINA() {
   await Promise.allSettled([
     loadRoadmaps(),
     refreshProgress(),
-    loadSavedChats()
+    loadSavedChats(),
+    loadNotes()
   ]);
 }
 

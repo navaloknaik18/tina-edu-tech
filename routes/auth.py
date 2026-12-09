@@ -258,6 +258,10 @@ def export_user_data():
         "SELECT item_id, completed, updated_at FROM progress WHERE user_id = ?",
         (uid,),
     ).fetchall()
+    notes = conn.execute(
+        "SELECT id, title, subject, content, created_at, updated_at FROM notes WHERE user_id = ? ORDER BY updated_at DESC",
+        (uid,),
+    ).fetchall()
     settings = _get_user_settings(conn, uid)
 
     parsed_chats = []
@@ -280,6 +284,7 @@ def export_user_data():
         "settings": settings,
         "chats": parsed_chats,
         "progress": [dict(r) for r in progress],
+        "notes": [dict(r) for r in notes],
     }
 
     log_audit(uid, "data_exported")
@@ -299,6 +304,7 @@ def delete_account():
 
     conn.execute("DELETE FROM progress WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM chats WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM notes WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM user_settings WHERE user_id = ?", (uid,))
 
     if uid > 1 and session.get("user_id") == uid:

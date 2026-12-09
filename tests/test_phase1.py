@@ -9,7 +9,7 @@ from db.migrations import init_db
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
-    """Create an isolated Flask test client with a temporary SQLite DB."""
+    """Create an isolated Flask test client with a temporary SQLite DB and CSRF token."""
     test_db = tmp_path / "test_tina.db"
     init_db(test_db)
     tina_app.app.config["TESTING"] = True
@@ -17,6 +17,9 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(tina_app, "DB_PATH", test_db)
 
     with tina_app.app.test_client() as test_client:
+        auth_res = test_client.get("/api/auth/me")
+        csrf_token = auth_res.get_json()["csrf_token"]
+        test_client.environ_base["HTTP_X_CSRF_TOKEN"] = csrf_token
         yield test_client
 
 
