@@ -410,3 +410,40 @@ def test_chatbox_image_generation_failures_and_limits(client, monkeypatch):
     limited = client.post("/api/chat/generate-image", json={"prompt": "Draw a solar system"})
     assert limited.status_code == 429
 
+
+def test_pollinations_503_retry_402_message_and_hf_fallback(client, monkeypatch):
+    jpeg_bytes = _make_jpeg_bytes()
+    monkeypatch.setattr("services.image_service.time.sleep", lambda *_: None)
+
+    class MockResp:
+        def __init__(self, status_code, content=b""):
+            self.status_code = status_code
+            self.content = content
+            self.headers = {"content-type": "image/jpeg"}
+
+    # 1. Transient 503 on 768x768 succeeds on 512x512 retry
+    calls = []
+    def fake_retry_get(url, params=None, headers=None, timeout=None):
+        calls.append(params.get("width"))
+        return MockResp(503) if len(calls) == 1 else MockResp(200, jpeg_bytes)
+
+    monkeypatch.setattr("services.image_service.requests.get", fake_retry_get)
+    res_retry = client.post("/api/chat/generate-image", json={"prompt": "Draw a plant cell"})
+    assert res_retry.status_code == 200
+    assert calls == [768, 512]
+
+    # 2. Persistent 503 falls back to Hugging Face when HF_TOKEN is set
+    monkeypatch.setenv("HF_TOKEN", "hf_test_token")
+    monkeypatch.setattr("services.image_service.requests.get", lambda *args, **kwargs: MockResp(503))
+    monkeypatch.setattr("services.image_service.requests.post", lambda *args, **kwargs: MockResp(200, jpeg_bytes))
+    res_hf = client.post("/api/chat/generate-image", json={"prompt": "Draw a plant cell"})
+    assert res_hf.status_code == 200
+    assert "Hugging Face" in res_hf.get_json()["image_provider"]
+
+    # 3. Pollinations 402 keyless cooldown returns user-friendly 429 when no backup exists
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.setattr("services.image_service.requests.get", lambda *args, **kwargs: MockResp(402))
+    res_402 = client.post("/api/chat/generate-image", json={"prompt": "Draw a plant cell"})
+    assert res_402.status_code == 429
+    assert "45 seconds" in res_402.get_json()["error"]
+

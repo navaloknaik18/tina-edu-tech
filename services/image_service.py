@@ -6,7 +6,8 @@ from io import BytesIO
 import logging
 import os
 import random
-from typing import Any, Dict, Optional, Tuple
+import time
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
 from PIL import Image, UnidentifiedImageError
@@ -61,26 +62,58 @@ def _validate_image_bytes(raw_bytes: bytes, provider_name: str) -> str:
 def _generate_pollinations(prompt: str, seed: Optional[int] = None) -> Tuple[bytes, str, str]:
     chosen_seed = seed if isinstance(seed, int) and seed >= 0 else random.randint(1, 999999)
     url = f"{APIConfig.POLLINATIONS_IMAGE_URL}/{quote(prompt, safe='')}"
-    params = {"width": 768, "height": 768, "nologo": "true", "seed": chosen_seed}
     headers = {"User-Agent": APIConfig.USER_AGENT}
     api_key = os.getenv("POLLINATIONS_API_KEY", "").strip() or APIConfig.POLLINATIONS_API_KEY
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
 
-    try:
-        response = requests.get(url, params=params, headers=headers, timeout=APIConfig.CHAT_IMAGE_TIMEOUT)
-    except requests.Timeout as exc:
-        raise ExternalAPIError("Image generation timed out. Please try again.", 504, "Pollinations") from exc
-    except requests.RequestException as exc:
-        raise ExternalAPIError("The image generation service is currently unreachable.", 502, "Pollinations") from exc
+    attempts = [
+        {"width": 768, "height": 768, "nologo": "true", "seed": chosen_seed},
+        {"width": 512, "height": 512, "nologo": "true", "seed": chosen_seed},
+    ]
 
-    if response.status_code == 429:
-        raise ExternalAPIError("The image service rate limit was reached. Please wait a moment and try again.", 429, "Pollinations")
-    if response.status_code >= 400:
-        raise ExternalAPIError(f"Image generation failed (status {response.status_code}).", 502, "Pollinations")
+    last_status = 502
+    for idx, params in enumerate(attempts):
+        try:
+            response = requests.get(url, params=params, headers=headers, timeout=APIConfig.CHAT_IMAGE_TIMEOUT)
+        except requests.Timeout as exc:
+            if idx == 0:
+                continue
+            raise ExternalAPIError("Image generation timed out. Please try again.", 504, "Pollinations") from exc
+        except requests.RequestException as exc:
+            raise ExternalAPIError("The image generation service is currently unreachable.", 502, "Pollinations") from exc
 
-    mime_type = _validate_image_bytes(response.content, "Pollinations")
-    return response.content, mime_type, "Pollinations.ai"
+        last_status = response.status_code
+        if last_status == 402:
+            raise ExternalAPIError(
+                "Pollinations free tier allows 1 image every 45 seconds without an API key. "
+                "Please wait ~45 seconds and try again, or configure a free HF_TOKEN / POLLINATIONS_API_KEY in .env.",
+                429,
+                "Pollinations",
+            )
+        if last_status == 429:
+            raise ExternalAPIError(
+                "The image service rate limit was reached. Please wait a moment and try again.",
+                429,
+                "Pollinations",
+            )
+        if last_status in (502, 503, 504) and idx == 0:
+            time.sleep(1.5)
+            continue
+        if last_status == 503:
+            raise ExternalAPIError(
+                "The free Pollinations image server is temporarily busy (503). "
+                "Please try again in a few seconds, or add a free HF_TOKEN in .env for dedicated free-tier generation.",
+                503,
+                "Pollinations",
+            )
+        if last_status >= 400:
+            raise ExternalAPIError(f"Image generation failed (status {last_status}).", 502, "Pollinations")
+
+        mime_type = _validate_image_bytes(response.content, "Pollinations")
+        return response.content, mime_type, "Pollinations.ai"
+
+    raise ExternalAPIError(f"Image generation failed (status {last_status}).", 503 if last_status == 503 else 502, "Pollinations")
 
 
 def _generate_huggingface(prompt: str) -> Tuple[bytes, str, str]:
@@ -230,6 +263,30 @@ def refine_image_prompt(
     return combined[:MAX_PROMPT_LENGTH]
 
 
+def _configured_provider_chain(primary: str) -> List[str]:
+    valid = {"pollinations", "huggingface", "cloudflare", "openai"}
+    if primary not in valid:
+        raise ExternalAPIError(f"Unsupported chat image provider '{primary}'.", 503, "Image Service")
+
+    chain = [primary]
+    hf_ready = bool((os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_API_KEY") or "").strip() or APIConfig.HF_TOKEN)
+    cf_ready = bool(
+        (os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip() or APIConfig.CLOUDFLARE_ACCOUNT_ID)
+        and (os.getenv("CLOUDFLARE_API_TOKEN", "").strip() or APIConfig.CLOUDFLARE_API_TOKEN)
+    )
+    oa_ready = bool(os.getenv("OPENAI_API_KEY", "").strip()) and os.getenv("TINA_IMAGE_PROVIDER", "none").strip().lower() == "openai"
+
+    if hf_ready and "huggingface" not in chain:
+        chain.append("huggingface")
+    if cf_ready and "cloudflare" not in chain:
+        chain.append("cloudflare")
+    if "pollinations" not in chain:
+        chain.append("pollinations")
+    if oa_ready and "openai" not in chain:
+        chain.append("openai")
+    return chain
+
+
 def generate_chat_image(
     prompt: str,
     *,
@@ -247,6 +304,8 @@ def generate_chat_image(
     provider_key = _selected_provider()
     if provider_key == "none":
         raise ExternalAPIError("Chatbox image generation is disabled by configuration.", 503, "Image Service")
+
+    providers_to_try = _configured_provider_chain(provider_key)
 
     limit = daily_limit if daily_limit is not None else APIConfig.CHAT_IMAGE_DAILY_LIMIT
     now = datetime.now(timezone.utc)
@@ -271,16 +330,28 @@ def generate_chat_image(
     )
     conn.commit()
 
-    if provider_key == "pollinations":
-        raw_bytes, mime_type, provider_label = _generate_pollinations(clean_prompt, seed=seed)
-    elif provider_key == "huggingface":
-        raw_bytes, mime_type, provider_label = _generate_huggingface(clean_prompt)
-    elif provider_key == "cloudflare":
-        raw_bytes, mime_type, provider_label = _generate_cloudflare(clean_prompt)
-    elif provider_key == "openai":
-        raw_bytes, mime_type, provider_label = _generate_openai(clean_prompt)
-    else:
-        raise ExternalAPIError(f"Unsupported chat image provider '{provider_key}'.", 503, "Image Service")
+    raw_bytes = b""
+    mime_type = ""
+    provider_label = ""
+    last_error: Optional[ExternalAPIError] = None
+    for candidate in providers_to_try:
+        try:
+            if candidate == "pollinations":
+                raw_bytes, mime_type, provider_label = _generate_pollinations(clean_prompt, seed=seed)
+            elif candidate == "huggingface":
+                raw_bytes, mime_type, provider_label = _generate_huggingface(clean_prompt)
+            elif candidate == "cloudflare":
+                raw_bytes, mime_type, provider_label = _generate_cloudflare(clean_prompt)
+            elif candidate == "openai":
+                raw_bytes, mime_type, provider_label = _generate_openai(clean_prompt)
+            last_error = None
+            break
+        except ExternalAPIError as exc:
+            last_error = exc
+            continue
+
+    if last_error is not None:
+        raise last_error
 
     img_cursor = conn.execute(
         """
