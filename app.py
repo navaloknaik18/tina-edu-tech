@@ -3,10 +3,11 @@ from io import BytesIO
 from PIL import Image, UnidentifiedImageError
 import json
 import os
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from flask import Flask, g, jsonify, render_template, request, send_from_directory, session
+from flask import Flask, Response, g, jsonify, render_template, request, send_from_directory, session
 from groq import Groq, APIError
 
 from config import Config
@@ -21,6 +22,8 @@ from routes.hackathons import hackathons_bp
 from routes.discovery import discovery_bp
 from routes.integrations import integrations_bp
 from services.api_manager import api_manager
+from services import image_service
+from services.http_client import ExternalAPIError
 
 
 # ============================================================
@@ -1315,14 +1318,6 @@ def get_career(career_id):
 
 @app.post("/api/chat")
 def chat():
-
-    if client is None:
-        return error_response(
-            "The AI service is not configured. "
-            "Check your GROQ_API_KEY.",
-            503
-        )
-
     data = parse_json_object()
 
     if data is None:
@@ -1347,6 +1342,54 @@ def chat():
     if len(message) > MAX_QUESTION_LENGTH:
         return error_response(
             "Your question is too long."
+        )
+
+    mode = clean_text(data.get("mode"), 20).lower()
+    previous_image_prompt = clean_text(data.get("previous_image_prompt"), 1000)
+
+    if mode != "text":
+        intent, _ = api_manager.classify_intent(message, ai_client=client, model=GROQ_MODEL)
+    else:
+        intent = "general"
+
+    if mode == "image" or (mode != "text" and intent == "image_generate"):
+        final_prompt = (
+            image_service.refine_image_prompt(
+                previous_image_prompt,
+                message,
+                ai_client=client,
+                model=GROQ_MODEL,
+            )
+            if previous_image_prompt
+            else message
+        )
+        try:
+            generated = image_service.generate_chat_image(
+                final_prompt,
+                user_id=current_user_id(),
+            )
+            return jsonify({
+                "success": True,
+                "reply": f"Generated an educational image for: {generated['prompt']}",
+                "image_id": generated["image_id"],
+                "image_url": generated["image_url"],
+                "image_prompt": generated["prompt"],
+                "image_provider": generated["provider"],
+                "remaining_today": generated["remaining_today"],
+                "routed_service": "image_generate",
+                "sources": [],
+            })
+        except ExternalAPIError as exc:
+            return error_response(exc.message, exc.status_code)
+        except Exception:
+            app.logger.exception("Unexpected chatbox image generation error")
+            return error_response("Something went wrong while generating the image.", 500)
+
+    if client is None:
+        return error_response(
+            "The AI service is not configured. "
+            "Check your GROQ_API_KEY.",
+            503
         )
 
     history = build_chat_history(
@@ -1428,6 +1471,73 @@ def chat():
         )
 
 
+@app.post("/api/chat/generate-image")
+def chat_generate_image():
+    data = parse_json_object()
+    if data is None:
+        return error_response("Send a valid JSON request.")
+
+    prompt = clean_text(data.get("prompt"), 1000)
+    previous_prompt = clean_text(data.get("previous_prompt"), 1000)
+    refinement = clean_text(data.get("refinement"), 400)
+    raw_seed = data.get("seed")
+    seed = raw_seed if isinstance(raw_seed, int) and not isinstance(raw_seed, bool) and raw_seed >= 0 else None
+
+    if previous_prompt and refinement:
+        final_prompt = image_service.refine_image_prompt(
+            previous_prompt,
+            refinement,
+            ai_client=client,
+            model=GROQ_MODEL,
+        )
+    else:
+        final_prompt = prompt
+
+    if not final_prompt:
+        return error_response("Please enter an image prompt.")
+
+    try:
+        generated = image_service.generate_chat_image(
+            final_prompt,
+            user_id=current_user_id(),
+            seed=seed,
+        )
+        return jsonify({
+            "success": True,
+            "reply": f"Generated an educational image for: {generated['prompt']}",
+            "image_id": generated["image_id"],
+            "image_url": generated["image_url"],
+            "image_prompt": generated["prompt"],
+            "image_provider": generated["provider"],
+            "remaining_today": generated["remaining_today"],
+            "routed_service": "image_generate",
+            "sources": [],
+        })
+    except ExternalAPIError as exc:
+        return error_response(exc.message, exc.status_code)
+    except Exception:
+        app.logger.exception("Unexpected chatbox image generation error")
+        return error_response("Something went wrong while generating the image.", 500)
+
+
+@app.get("/api/chat/images/<int:image_id>")
+def get_chat_generated_image(image_id):
+    uid = current_user_id()
+    row = get_db().execute(
+        "SELECT id, mime_type, image_data FROM chat_generated_images WHERE id = ? AND user_id = ?",
+        (image_id, uid),
+    ).fetchone()
+    if row is None:
+        return error_response("Generated image not found.", 404)
+
+    ext = {"image/png": "png", "image/webp": "webp"}.get(row["mime_type"], "jpg")
+    response = Response(bytes(row["image_data"]), mimetype=row["mime_type"])
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    if request.args.get("download") == "1":
+        response.headers["Content-Disposition"] = f'attachment; filename="tina-image-{image_id}.{ext}"'
+    return response
+
+
 # ============================================================
 # SAVED CHAT ROUTES
 # ============================================================
@@ -1477,10 +1587,33 @@ def save_chat():
         content = clean_text(item.get("content"), 4000)
 
         if role in ("user", "assistant") and content:
-            safe_messages.append({
+            entry = {
                 "role": role,
                 "content": content
-            })
+            }
+            image_url = item.get("image_url")
+            if isinstance(image_url, str) and re.fullmatch(r"/api/chat/images/\d+", image_url.strip()):
+                entry["image_url"] = image_url.strip()
+            image_prompt = clean_text(item.get("image_prompt"), 1000)
+            if image_prompt:
+                entry["image_prompt"] = image_prompt
+            image_provider = clean_text(item.get("image_provider"), 80)
+            if image_provider:
+                entry["image_provider"] = image_provider
+            raw_sources = item.get("sources")
+            if isinstance(raw_sources, list):
+                safe_sources = [
+                    {
+                        "title": clean_text(s.get("title"), 160),
+                        "url": s.get("url").strip(),
+                        "provider": clean_text(s.get("provider"), 60),
+                    }
+                    for s in raw_sources[:8]
+                    if isinstance(s, dict) and isinstance(s.get("url"), str) and s.get("url").strip().startswith("https://")
+                ]
+                if safe_sources:
+                    entry["sources"] = safe_sources
+            safe_messages.append(entry)
 
     now = utc_now()
     uid = current_user_id()

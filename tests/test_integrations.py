@@ -259,3 +259,154 @@ def test_intelligent_api_manager_routing_and_chat_integration(client, monkeypatc
     # Ensure frontend routes still render cleanly with updated templates
     for path in ("/jobs", "/learning", "/programming-lab", "/labs/physics", "/labs/chemistry", "/resources", "/assistant"):
         assert client.get(path).status_code == 200
+    assistant_html = client.get("/assistant").get_data(as_text=True)
+    assert "chatImageGenToggle" in assistant_html
+
+
+def _make_jpeg_bytes():
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (16, 16), color="blue").save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+def test_chatbox_image_intent_detection():
+    manager = APIManager()
+    for prompt in (
+        "Generate a 3D model-style illustration of the human heart.",
+        "Create an image explaining photosynthesis.",
+        "Generate a diagram of the solar system.",
+        "Create an illustration of a hydraulic machine.",
+        "Generate a realistic image of a DNA structure.",
+    ):
+        assert manager.classify_intent(prompt)[0] == "image_generate"
+    assert manager.classify_intent("Explain photosynthesis in simple steps.")[0] == "biology"
+
+
+def test_chatbox_image_generation_refinement_history_and_auth(client, monkeypatch):
+    jpeg_bytes = _make_jpeg_bytes()
+
+    class RawImageResponse:
+        def __init__(self, status_code=200, content=jpeg_bytes):
+            self.status_code = status_code
+            self.content = content
+            self.headers = {"content-type": "image/jpeg"}
+
+    captured_urls = []
+
+    def fake_image_get(url, params=None, headers=None, timeout=None):
+        captured_urls.append(url)
+        return RawImageResponse(200, jpeg_bytes)
+
+    monkeypatch.setattr("services.image_service.requests.get", fake_image_get)
+    # Also mock Groq client absent to prove free image generation works independently
+    monkeypatch.setattr(tina_app, "client", None)
+
+    # 1. Normal text question still requires Groq when Groq is unconfigured
+    normal_err = client.post("/api/chat", json={"message": "What is a variable?"})
+    assert normal_err.status_code == 503
+
+    # 2. Natural image-generation request works inside /api/chat
+    gen_res = client.post(
+        "/api/chat",
+        json={"message": "Create an image explaining photosynthesis."},
+    )
+    assert gen_res.status_code == 200
+    gen_data = gen_res.get_json()
+    assert gen_data["success"] is True
+    assert gen_data["routed_service"] == "image_generate"
+    assert gen_data["image_url"].startswith("/api/chat/images/")
+    assert gen_data["image_prompt"] == "Create an image explaining photosynthesis."
+
+    # 3. Follow-up image refinement updates prompt and generates new image
+    ref_res = client.post(
+        "/api/chat",
+        json={
+            "message": "Make the chloroplast labels clearer in 3D style",
+            "mode": "image",
+            "previous_image_prompt": gen_data["image_prompt"],
+        },
+    )
+    assert ref_res.status_code == 200
+    ref_data = ref_res.get_json()
+    assert "Create an image explaining photosynthesis." in ref_data["image_prompt"]
+    assert "Make the chloroplast labels clearer in 3D style" in ref_data["image_prompt"]
+    assert ref_data["image_url"] != gen_data["image_url"]
+
+    # 4. Save conversation and verify generated image persists when reopened
+    save_res = client.post(
+        "/api/chats",
+        json={
+            "title": "Photosynthesis Diagram",
+            "messages": [
+                {"role": "user", "content": "Create an image explaining photosynthesis."},
+                {
+                    "role": "assistant",
+                    "content": gen_data["reply"],
+                    "image_url": gen_data["image_url"],
+                    "image_prompt": gen_data["image_prompt"],
+                    "image_provider": gen_data["image_provider"],
+                },
+            ],
+        },
+    )
+    assert save_res.status_code == 201
+    chat_id = save_res.get_json()["id"]
+
+    reopened = client.get(f"/api/chats/{chat_id}").get_json()["chat"]
+    assert reopened["messages"][1]["image_url"] == gen_data["image_url"]
+    assert reopened["messages"][1]["image_prompt"] == gen_data["image_prompt"]
+
+    # Image is accessible to the owning user (and supports download=1)
+    img_res = client.get(gen_data["image_url"])
+    assert img_res.status_code == 200
+    assert img_res.mimetype == "image/jpeg"
+    dl_res = client.get(gen_data["image_url"] + "?download=1")
+    assert dl_res.status_code == 200
+    assert "attachment;" in dl_res.headers.get("Content-Disposition", "")
+
+    # 5. Unauthorized requests are safely rejected:
+    # 5a. Missing/invalid CSRF token
+    csrf_fail = client.post(
+        "/api/chat/generate-image",
+        json={"prompt": "Draw a DNA helix"},
+        headers={"X-CSRF-Token": "invalid-csrf"},
+    )
+    assert csrf_fail.status_code == 403
+
+    # 5b. Cross-user access to another user's generated image is rejected
+    with client.session_transaction() as sess:
+        sess["user_id"] = 2
+    other_user_img = client.get(gen_data["image_url"])
+    assert other_user_img.status_code == 404
+
+
+def test_chatbox_image_generation_failures_and_limits(client, monkeypatch):
+    # Empty prompt -> 400
+    assert client.post("/api/chat/generate-image", json={"prompt": "   "}).status_code == 400
+
+    # Timeout -> 504 with friendly error
+    monkeypatch.setattr(
+        "services.image_service.requests.get",
+        lambda *args, **kwargs: (_ for _ in ()).throw(requests.Timeout("timed out")),
+    )
+    timeout_res = client.post("/api/chat/generate-image", json={"prompt": "Draw a solar system"})
+    assert timeout_res.status_code == 504
+    assert "timed out" in timeout_res.get_json()["error"].lower()
+
+    # Invalid image bytes -> 502
+    class BadBytesResponse:
+        status_code = 200
+        content = b"not-an-image"
+        headers = {"content-type": "image/jpeg"}
+
+    monkeypatch.setattr("services.image_service.requests.get", lambda *args, **kwargs: BadBytesResponse())
+    bad_res = client.post("/api/chat/generate-image", json={"prompt": "Draw a solar system"})
+    assert bad_res.status_code == 502
+
+    # Rate limit exceeded -> 429
+    monkeypatch.setattr(APIConfig, "CHAT_IMAGE_DAILY_LIMIT", 2)
+    limited = client.post("/api/chat/generate-image", json={"prompt": "Draw a solar system"})
+    assert limited.status_code == 429
+

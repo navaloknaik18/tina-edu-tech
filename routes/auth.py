@@ -336,6 +336,7 @@ def delete_account():
     conn.execute("DELETE FROM lab_completions WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM hackathons WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM image_generation_usage WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM chat_generated_images WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM video_search_usage WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM chats WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM notes WHERE user_id = ?", (uid,))

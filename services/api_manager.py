@@ -29,8 +29,17 @@ VALID_INTENTS = {
     "books",
     "weather",
     "media",
+    "image_generate",
     "general",
 }
+
+_IMAGE_GEN_VERBS = r"(?:generate|create|draw|illustrate|render|sketch|design|make|produce|visualize)"
+_IMAGE_GEN_NOUNS = r"(?:image|illustration|diagram|picture|artwork|3d\s*model(?:-style)?|visual|infographic|poster|chart|photo|sketch)"
+_IMAGE_GEN_PATTERN = re.compile(
+    rf"\b{_IMAGE_GEN_VERBS}\b(?:\s+[\w-]+){{0,5}}\s+\b{_IMAGE_GEN_NOUNS}\b"
+    rf"|\b(?:draw|sketch|illustrate)\s+(?:a|an|the)\s+[\w-]+",
+    re.I,
+)
 
 
 class APIManager:
@@ -42,6 +51,9 @@ class APIManager:
         # Pure greetings or meta-questions need no external API calls
         if len(q.split()) <= 4 and re.search(r"\b(hi|hello|hey|thanks|thank you|who are you)\b", q):
             return "general", {}
+
+        if _IMAGE_GEN_PATTERN.search(q):
+            return "image_generate", {"prompt": safe_str(question, 1000)}
 
         if any(w in q for w in ("weather", "forecast", "temperature", "rain", "humidity", "air quality", "aqi", "soil moisture", "climate in")):
             loc_match = re.search(r"\b(?:in|for|at)\s+([a-zA-Z\s,]{2,40})[?.!]*$", question.strip(), re.I)

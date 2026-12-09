@@ -36,6 +36,18 @@ class APIConfig:
     PEXELS_API_KEY = os.getenv("PEXELS_API_KEY", "").strip()
     OPENWEATHER_API_KEY = os.getenv("OPENWEATHER_API_KEY", "").strip()
 
+    # Chatbox Image Generation Configuration (free Pollinations default)
+    TINA_CHAT_IMAGE_PROVIDER = os.getenv("TINA_CHAT_IMAGE_PROVIDER", "pollinations").strip().lower()
+    POLLINATIONS_IMAGE_URL = "https://image.pollinations.ai/prompt"
+    POLLINATIONS_API_KEY = os.getenv("POLLINATIONS_API_KEY", "").strip()
+    HF_TOKEN = (os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_API_KEY") or "").strip()
+    HUGGINGFACE_IMAGE_MODEL = os.getenv("HUGGINGFACE_IMAGE_MODEL", "black-forest-labs/FLUX.1-schnell").strip()
+    CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+    CLOUDFLARE_IMAGE_MODEL = os.getenv("CLOUDFLARE_IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell").strip()
+    CHAT_IMAGE_DAILY_LIMIT = int(os.getenv("CHAT_IMAGE_DAILY_LIMIT", "25"))
+    CHAT_IMAGE_TIMEOUT = (8, 45)
+
     # Verified HTTPS API Base URLs
     WIKIPEDIA_REST_SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary"
     WIKIPEDIA_ACTION_API = "https://en.wikipedia.org/w/api.php"

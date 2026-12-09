@@ -2,7 +2,7 @@
   "use strict";
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const state = { csrf: "", auth: null, currentChatId: null, chatTitle: "New chat", chatHistory: [], selectedImage: null, notes: [], exercises: [], selectedExercise: null, labCatalog: null, studioStatus: null, hackathons: [] };
+  const state = { csrf: "", auth: null, currentChatId: null, chatTitle: "New chat", chatHistory: [], selectedImage: null, imageGenMode: false, refiningPrompt: "", notes: [], exercises: [], selectedExercise: null, labCatalog: null, studioStatus: null, hackathons: [] };
   let csrfPromise;
   let toastTimer;
 
@@ -121,8 +121,16 @@
   function safeHref(url) {
     return typeof url === "string" && url.startsWith("https://") ? url : "#";
   }
-  function addChatMessage(role, content, sources = []) {
+  function safeImageSrc(url) {
+    return typeof url === "string" && /^\/api\/chat\/images\/\d+$/.test(url) ? url : "";
+  }
+  function addChatMessage(role, content, meta = []) {
     const list = $("#chatMessages"); if (!list) return null;
+    const opts = Array.isArray(meta) ? { sources: meta } : (meta || {});
+    const sources = Array.isArray(opts.sources) ? opts.sources : [];
+    const imageUrl = safeImageSrc(opts.imageUrl || opts.image_url);
+    const imagePrompt = opts.imagePrompt || opts.image_prompt || "";
+    const imageProvider = opts.imageProvider || opts.image_provider || "";
     const row = element("article", `message ${role === "user" ? "user-message" : "tina-message"}`);
     if (role !== "user") row.append(element("span", "message-avatar", "✦"));
     const body = element("div", "message-content");
@@ -130,7 +138,17 @@
     const text = element("div", "message-body");
     text.innerHTML = safeMarkdown(content);
     body.append(label, text);
-    if (role !== "user" && Array.isArray(sources) && sources.length) {
+    if (role !== "user" && imageUrl) {
+      const fig = element("figure", "chat-generated-figure");
+      const img = document.createElement("img");
+      img.src = imageUrl;
+      img.alt = imagePrompt ? `Generated educational illustration: ${imagePrompt}` : "Generated educational image";
+      img.loading = "lazy";
+      const cap = element("figcaption", "", `Prompt: ${imagePrompt}${imageProvider ? ` · ${imageProvider}` : ""}`);
+      fig.append(img, cap);
+      body.append(fig);
+    }
+    if (role !== "user" && sources.length) {
       const refBox = element("div", "small-note");
       refBox.append("Sources: ");
       sources.forEach((src, index) => {
@@ -142,12 +160,19 @@
       });
       body.append(refBox);
     }
-    if (role !== "user") {
+    if (role !== "user" && !opts.transient) {
       const tools = element("div", "message-tools");
       const copy = element("button", "", "Copy"); copy.type = "button"; copy.dataset.copyReply = ""; copy.dataset.copyText = content;
       const listen = element("button", "", "Listen"); listen.type = "button"; listen.dataset.listenReply = ""; listen.dataset.copyText = content;
       const regen = element("button", "", "Regenerate"); regen.type = "button"; regen.dataset.regenerate = "";
-      tools.append(copy, listen, regen); body.append(tools);
+      tools.append(copy, listen, regen);
+      if (imageUrl && imagePrompt) {
+        const again = element("button", "", "Generate again"); again.type = "button"; again.dataset.imageAgain = imagePrompt;
+        const refine = element("button", "", "Refine image"); refine.type = "button"; refine.dataset.imageRefine = imagePrompt;
+        const dl = element("a", "chat-tool-link", "Download"); dl.href = `${imageUrl}?download=1`; dl.download = "tina-generated-image.jpg";
+        tools.append(again, refine, dl);
+      }
+      body.append(tools);
     }
     row.append(body); list.append(row); list.scrollTop = list.scrollHeight; return row;
   }
@@ -169,7 +194,8 @@
     }).catch(error => { if (status) status.textContent = error.message; });
   }
   function newChat() {
-    state.currentChatId = null; state.chatTitle = "New chat"; state.chatHistory = [];
+    state.currentChatId = null; state.chatTitle = "New chat"; state.chatHistory = []; state.refiningPrompt = "";
+    setImageGenMode(false); updateAttachmentPreview();
     const list = $("#chatMessages"); if (list) { list.replaceChildren(); addChatMessage("assistant", "Hi! I’m here to help you learn. What are you curious about today?"); }
     renderChatHistory();
   }
@@ -177,7 +203,15 @@
     try {
       const data = await api(`/api/chats/${encodeURIComponent(id)}`);
       state.currentChatId = data.chat.id; state.chatTitle = data.chat.title || "New chat"; state.chatHistory = data.chat.messages || [];
-      const list = $("#chatMessages"); list?.replaceChildren(); state.chatHistory.forEach(item => addChatMessage(item.role, item.content)); renderChatHistory();
+      state.refiningPrompt = ""; updateAttachmentPreview();
+      const list = $("#chatMessages"); list?.replaceChildren();
+      state.chatHistory.forEach(item => addChatMessage(item.role, item.content, {
+        sources: item.sources || [],
+        imageUrl: item.image_url,
+        imagePrompt: item.image_prompt,
+        imageProvider: item.image_provider,
+      }));
+      renderChatHistory();
     } catch (error) { toast(error.message); }
   }
   async function saveChat() {
@@ -188,27 +222,114 @@
       state.currentChatId = data.id; state.chatTitle = title; renderChatHistory();
     } catch (error) { toast(error.message); }
   }
-  async function submitChat(text, imageFile, regenerate = false) {
+  function setImageGenMode(active) {
+    state.imageGenMode = !!active;
+    const toggle = $("#chatImageGenToggle"), input = $("#chatInput");
+    if (toggle) {
+      toggle.classList.toggle("active", state.imageGenMode);
+      toggle.setAttribute("aria-pressed", String(state.imageGenMode));
+    }
+    if (input) {
+      input.placeholder = state.imageGenMode
+        ? "Describe the educational image or diagram to generate…"
+        : "Ask anything you’re learning…";
+    }
+  }
+  function updateAttachmentPreview() {
+    const preview = $("#chatAttachmentPreview");
+    if (!preview) return;
+    preview.replaceChildren();
+    if (state.selectedImage) {
+      preview.hidden = false;
+      preview.append(`Attached: ${state.selectedImage.name} · `);
+      const clear = element("button", "", "Remove"); clear.type = "button";
+      clear.addEventListener("click", () => { state.selectedImage = null; if ($("#chatImage")) $("#chatImage").value = ""; updateAttachmentPreview(); });
+      preview.append(clear);
+    } else if (state.refiningPrompt) {
+      preview.hidden = false;
+      preview.append(`Refining image: “${state.refiningPrompt.slice(0, 90)}” · `);
+      const cancel = element("button", "", "Cancel"); cancel.type = "button";
+      cancel.addEventListener("click", () => { state.refiningPrompt = ""; setImageGenMode(false); updateAttachmentPreview(); });
+      preview.append(cancel);
+    } else {
+      preview.hidden = true;
+    }
+  }
+  function looksLikeImageRequest(text) {
+    return /\b(?:generate|create|draw|illustrate|render|sketch|design|make|produce|visualize)\b(?:\s+[\w-]+){0,5}\s+\b(?:image|illustration|diagram|picture|artwork|3d\s*model(?:-style)?|visual|infographic|poster|chart|photo|sketch)\b/i.test(text);
+  }
+  async function submitChat(text, imageFile, options = {}) {
+    const regenerate = !!options.regenerate;
+    const forceImage = !!options.forceImage;
+    const explicitSeed = options.seed;
     const prompt = String(text || "").trim();
     if (!prompt && !imageFile) return;
-    const send = $("#chatSend"); if (send) { send.disabled = true; send.textContent = "Thinking…"; }
+
+    const isImageReq = !imageFile && (forceImage || state.imageGenMode || !!state.refiningPrompt || looksLikeImageRequest(prompt));
+    const send = $("#chatSend");
+    if (send) { send.disabled = true; send.textContent = isImageReq ? "Generating…" : "Thinking…"; }
+
     if (imageFile && !regenerate) state.chatHistory.push({ role: "user", content: prompt || "Please explain this image." });
     else if (!regenerate) state.chatHistory.push({ role: "user", content: prompt });
     if (!regenerate) addChatMessage("user", prompt || "Please explain this image.");
-    const history = regenerate ? state.chatHistory.slice(0, -1) : state.chatHistory.slice(0, -1);
+
+    const progressBubble = isImageReq
+      ? addChatMessage("assistant", `Generating image for: “${prompt}”…`, { transient: true })
+      : null;
+
+    const history = state.chatHistory.slice(0, -1);
     try {
       let response;
       if (imageFile) {
         const form = new FormData(); form.set("image", imageFile); form.set("question", prompt); form.set("history", JSON.stringify(history));
         response = await api("/api/solve-image", { method: "POST", body: form });
+      } else if (forceImage || explicitSeed !== undefined) {
+        response = await api("/api/chat/generate-image", {
+          method: "POST",
+          body: JSON.stringify({
+            prompt,
+            previous_prompt: options.previousPrompt || state.refiningPrompt || "",
+            refinement: options.previousPrompt || state.refiningPrompt ? prompt : "",
+            seed: explicitSeed,
+          }),
+        });
       } else {
-        response = await api("/api/chat", { method: "POST", body: JSON.stringify({ message: prompt, history }) });
+        response = await api("/api/chat", {
+          method: "POST",
+          body: JSON.stringify({
+            message: prompt,
+            history,
+            mode: state.imageGenMode || state.refiningPrompt ? "image" : "auto",
+            previous_image_prompt: state.refiningPrompt || "",
+          }),
+        });
       }
+      progressBubble?.remove();
       const answer = response.reply || response.answer || response.solution || response.explanation || "TINA didn’t return a response. Please try again.";
-      state.chatHistory.push({ role: "assistant", content: answer }); addChatMessage("assistant", answer, response.sources || []); await saveChat();
+      const assistantEntry = { role: "assistant", content: answer };
+      if (response.image_url) {
+        assistantEntry.image_url = response.image_url;
+        assistantEntry.image_prompt = response.image_prompt || prompt;
+        assistantEntry.image_provider = response.image_provider || "";
+      }
+      if (Array.isArray(response.sources) && response.sources.length) {
+        assistantEntry.sources = response.sources;
+      }
+      state.chatHistory.push(assistantEntry);
+      addChatMessage("assistant", answer, {
+        sources: response.sources || [],
+        imageUrl: response.image_url,
+        imagePrompt: response.image_prompt || (response.image_url ? prompt : ""),
+        imageProvider: response.image_provider,
+      });
+      state.refiningPrompt = "";
+      if (state.imageGenMode) setImageGenMode(false);
+      updateAttachmentPreview();
+      await saveChat();
     } catch (error) {
+      progressBubble?.remove();
       addChatMessage("assistant", error.message || "TINA is unavailable right now. Please try again.");
-      if (state.chatHistory.at(-1)?.role === "user") state.chatHistory.pop();
+      if (!regenerate && state.chatHistory.at(-1)?.role === "user") state.chatHistory.pop();
     } finally { if (send) { send.disabled = false; send.innerHTML = 'Send <span>↑</span>'; } }
   }
   function initAssistant() {
@@ -216,14 +337,23 @@
     renderChatHistory();
     const query = new URLSearchParams(location.search).get("q"); if (query) $("#chatInput").value = query;
     $("[data-chat-new]")?.addEventListener("click", newChat);
+    $("#chatImageGenToggle")?.addEventListener("click", () => {
+      setImageGenMode(!state.imageGenMode);
+      $("#chatInput")?.focus();
+    });
     $("#chatImage")?.addEventListener("change", event => {
       const file = event.target.files?.[0]; if (!file) return;
-      const preview = $("#chatAttachmentPreview");
       if (file.size > 5 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) { toast("Choose a JPG, PNG, or WebP image under 5 MB."); event.target.value = ""; return; }
-      state.selectedImage = file; preview.hidden = false; preview.textContent = `Attached: ${file.name} · `;
-      const clear = element("button", "", "Remove"); clear.type = "button"; clear.addEventListener("click", () => { state.selectedImage = null; event.target.value = ""; preview.hidden = true; }); preview.append(clear);
+      state.selectedImage = file; state.refiningPrompt = ""; setImageGenMode(false); updateAttachmentPreview();
     });
-    $("#chatForm")?.addEventListener("submit", event => { event.preventDefault(); const input = $("#chatInput"); const prompt = input.value.trim(); if (!prompt && !state.selectedImage) return; const image = state.selectedImage; input.value = ""; state.selectedImage = null; $("#chatAttachmentPreview").hidden = true; $("#chatImage").value = ""; submitChat(prompt, image); });
+    $("#chatForm")?.addEventListener("submit", event => {
+      event.preventDefault(); const input = $("#chatInput"); const prompt = input.value.trim();
+      if (!prompt && !state.selectedImage) return;
+      const image = state.selectedImage; input.value = ""; state.selectedImage = null;
+      if ($("#chatImage")) $("#chatImage").value = "";
+      updateAttachmentPreview();
+      submitChat(prompt, image);
+    });
     $$("[data-prompt]").forEach(button => button.addEventListener("click", () => { $("#chatInput").value = button.dataset.prompt; $("#chatInput").focus(); }));
     $("[data-voice-input]")?.addEventListener("click", () => {
       const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -235,7 +365,22 @@
     $("#chatMessages")?.addEventListener("click", event => {
       const copy = event.target.closest("[data-copy-reply]"); if (copy) navigator.clipboard?.writeText(copy.dataset.copyText || "").then(() => toast("Copied to clipboard.")).catch(() => toast("Could not access the clipboard."));
       const listen = event.target.closest("[data-listen-reply]"); if (listen) { if (!("speechSynthesis" in window)) { toast("Speech playback isn’t supported in this browser."); return; } speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(listen.dataset.copyText || ""); utterance.lang = state.auth?.settings?.preferred_language || "en-US"; speechSynthesis.speak(utterance); }
-      if (event.target.closest("[data-regenerate]")) { const lastUserIndex = state.chatHistory.map(item => item.role).lastIndexOf("user"); if (lastUserIndex < 0) return; state.chatHistory = state.chatHistory.slice(0, lastUserIndex + 1); const prompt = state.chatHistory.at(-1).content; submitChat(prompt, null, true); }
+      const again = event.target.closest("[data-image-again]");
+      if (again) {
+        submitChat(again.dataset.imageAgain, null, { forceImage: true, seed: Math.floor(Math.random() * 999999) + 1 });
+        return;
+      }
+      const refine = event.target.closest("[data-image-refine]");
+      if (refine) {
+        state.refiningPrompt = refine.dataset.imageRefine || "";
+        state.selectedImage = null;
+        setImageGenMode(true);
+        updateAttachmentPreview();
+        const input = $("#chatInput");
+        if (input) { input.placeholder = "Describe how to refine this image (e.g., add clear labels, 3D cutaway style)…"; input.focus(); }
+        return;
+      }
+      if (event.target.closest("[data-regenerate]")) { const lastUserIndex = state.chatHistory.map(item => item.role).lastIndexOf("user"); if (lastUserIndex < 0) return; state.chatHistory = state.chatHistory.slice(0, lastUserIndex + 1); const prompt = state.chatHistory.at(-1).content; submitChat(prompt, null, { regenerate: true }); }
     });
   }
 
