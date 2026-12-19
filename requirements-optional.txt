@@ -1,0 +1,17 @@
+# Optional extras for TINA AI — JARVIS Ultimate.
+# Core requirements.txt remains lightweight so existing deployments continue working.
+# Install only the features you enable:
+#   pip install -r requirements-optional.txt
+
+# Phase 3: Natural neural female voices (free, keyless Microsoft Edge TTS)
+edge-tts>=6.1.12
+
+# Phase 5: Local desktop companion monitoring (Windows 11)
+# psutil>=6.0.0
+
+# Phase 6: Interactive browser automation (optional)
+# playwright>=1.49.0
+
+# Phase 8: PowerPoint generation & PDF document understanding
+# python-pptx>=1.0.2
+# pypdf>=5.0.0

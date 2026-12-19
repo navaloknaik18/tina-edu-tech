@@ -140,6 +140,128 @@ def init_db(db_path):
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS user_memories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                category TEXT NOT NULL DEFAULT 'preference',
+                key TEXT NOT NULL,
+                value TEXT NOT NULL,
+                source TEXT NOT NULL DEFAULT 'user',
+                approved INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                UNIQUE(user_id, category, key)
+            );
+
+            CREATE TABLE IF NOT EXISTS jarvis_tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                goal TEXT NOT NULL,
+                intent TEXT NOT NULL DEFAULT 'general',
+                assigned_agent TEXT NOT NULL DEFAULT 'main_jarvis',
+                status TEXT NOT NULL DEFAULT 'planned',
+                result_summary TEXT NOT NULL DEFAULT '',
+                error_message TEXT NOT NULL DEFAULT '',
+                context_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS jarvis_task_steps (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                step_order INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                agent_id TEXT NOT NULL DEFAULT 'main_jarvis',
+                tool_name TEXT NOT NULL DEFAULT '',
+                risk_level TEXT NOT NULL DEFAULT 'read',
+                status TEXT NOT NULL DEFAULT 'pending',
+                output TEXT NOT NULL DEFAULT '',
+                error TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (task_id) REFERENCES jarvis_tasks(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS jarvis_approvals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                task_id INTEGER,
+                step_id INTEGER,
+                agent_id TEXT NOT NULL DEFAULT 'main_jarvis',
+                action_type TEXT NOT NULL,
+                risk_level TEXT NOT NULL DEFAULT 'sensitive',
+                summary TEXT NOT NULL,
+                payload_json TEXT NOT NULL DEFAULT '{}',
+                status TEXT NOT NULL DEFAULT 'pending',
+                decision_note TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                resolved_at TEXT DEFAULT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS user_notifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                level TEXT NOT NULL DEFAULT 'info',
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                is_read INTEGER NOT NULL DEFAULT 0,
+                link TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS companion_devices (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                device_name TEXT NOT NULL,
+                platform TEXT NOT NULL DEFAULT 'windows-11',
+                pairing_code_hash TEXT DEFAULT NULL,
+                pairing_expires_at TEXT DEFAULT NULL,
+                hmac_secret_enc TEXT DEFAULT NULL,
+                status TEXT NOT NULL DEFAULT 'pairing',
+                allowed_roots_json TEXT NOT NULL DEFAULT '[]',
+                last_snapshot_json TEXT NOT NULL DEFAULT '{}',
+                paired_at TEXT DEFAULT NULL,
+                last_seen_at TEXT DEFAULT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS companion_nonces (
+                nonce TEXT PRIMARY KEY,
+                device_id INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS companion_actions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                device_id INTEGER NOT NULL,
+                action_type TEXT NOT NULL,
+                params_json TEXT NOT NULL DEFAULT '{}',
+                risk_level TEXT NOT NULL DEFAULT 'sensitive',
+                status TEXT NOT NULL DEFAULT 'pending_approval',
+                approval_id INTEGER DEFAULT NULL,
+                result_json TEXT NOT NULL DEFAULT '{}',
+                error TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (device_id) REFERENCES companion_devices(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS web_monitors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                url TEXT NOT NULL,
+                label TEXT NOT NULL DEFAULT '',
+                last_hash TEXT NOT NULL DEFAULT '',
+                last_title TEXT NOT NULL DEFAULT '',
+                last_checked_at TEXT DEFAULT NULL,
+                changed INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
         """)
 
         # Migrate existing users table if created before Phase 1
@@ -159,6 +281,18 @@ def init_db(db_path):
         settings_cols = _table_columns(connection, "user_settings")
         if "memory_enabled" not in settings_cols:
             connection.execute("ALTER TABLE user_settings ADD COLUMN memory_enabled INTEGER NOT NULL DEFAULT 0")
+        if "voice_enabled" not in settings_cols:
+            connection.execute("ALTER TABLE user_settings ADD COLUMN voice_enabled INTEGER NOT NULL DEFAULT 1")
+        if "voice_id" not in settings_cols:
+            connection.execute("ALTER TABLE user_settings ADD COLUMN voice_id TEXT NOT NULL DEFAULT 'auto'")
+        if "voice_speed" not in settings_cols:
+            connection.execute("ALTER TABLE user_settings ADD COLUMN voice_speed REAL NOT NULL DEFAULT 1.0")
+        if "voice_volume" not in settings_cols:
+            connection.execute("ALTER TABLE user_settings ADD COLUMN voice_volume REAL NOT NULL DEFAULT 1.0")
+        if "auto_speak" not in settings_cols:
+            connection.execute("ALTER TABLE user_settings ADD COLUMN auto_speak INTEGER NOT NULL DEFAULT 0")
+        if "wake_word_enabled" not in settings_cols:
+            connection.execute("ALTER TABLE user_settings ADD COLUMN wake_word_enabled INTEGER NOT NULL DEFAULT 0")
 
         # Ensure default local user (id=1) exists for local single-user mode
         existing_local = connection.execute("SELECT id FROM users WHERE id = 1").fetchone()
@@ -201,6 +335,30 @@ def init_db(db_path):
 
             CREATE INDEX IF NOT EXISTS idx_video_search_user_date
             ON video_search_usage(user_id, occurred_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_user_memories_user_category
+            ON user_memories(user_id, category, updated_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_jarvis_tasks_user_updated
+            ON jarvis_tasks(user_id, updated_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_jarvis_task_steps_task
+            ON jarvis_task_steps(task_id, step_order ASC);
+
+            CREATE INDEX IF NOT EXISTS idx_jarvis_approvals_user_status
+            ON jarvis_approvals(user_id, status, created_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_user_notifications_user_read
+            ON user_notifications(user_id, is_read, created_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_companion_devices_user
+            ON companion_devices(user_id, status);
+
+            CREATE INDEX IF NOT EXISTS idx_companion_actions_device_status
+            ON companion_actions(device_id, status, created_at ASC);
+
+            CREATE INDEX IF NOT EXISTS idx_web_monitors_user
+            ON web_monitors(user_id, created_at DESC);
         """)
 
         connection.commit()

@@ -60,7 +60,9 @@ def log_audit(user_id, action, details=""):
 def _get_user_settings(conn, user_id):
     row = conn.execute(
         """
-        SELECT theme, education_level, branch, preferred_language, learning_goals, memory_enabled
+        SELECT theme, education_level, branch, preferred_language, learning_goals,
+               memory_enabled, voice_enabled, voice_id, voice_speed, voice_volume,
+               auto_speak, wake_word_enabled
         FROM user_settings
         WHERE user_id = ?
         """,
@@ -75,6 +77,12 @@ def _get_user_settings(conn, user_id):
         "preferred_language": "English",
         "learning_goals": "",
         "memory_enabled": 0,
+        "voice_enabled": 1,
+        "voice_id": "auto",
+        "voice_speed": 1.0,
+        "voice_volume": 1.0,
+        "auto_speak": 0,
+        "wake_word_enabled": 0,
     }
 
 
@@ -285,6 +293,34 @@ def export_user_data():
         "SELECT occurred_at FROM video_search_usage WHERE user_id = ? ORDER BY occurred_at",
         (uid,),
     ).fetchall()
+    memories = conn.execute(
+        "SELECT id, category, key, value, source, approved, created_at, updated_at FROM user_memories WHERE user_id = ? ORDER BY updated_at DESC",
+        (uid,),
+    ).fetchall()
+    jarvis_tasks = conn.execute(
+        "SELECT id, title, goal, intent, assigned_agent, status, result_summary, error_message, created_at, updated_at FROM jarvis_tasks WHERE user_id = ? ORDER BY updated_at DESC",
+        (uid,),
+    ).fetchall()
+    jarvis_approvals = conn.execute(
+        "SELECT id, task_id, step_id, agent_id, action_type, risk_level, summary, status, decision_note, created_at, resolved_at FROM jarvis_approvals WHERE user_id = ? ORDER BY created_at DESC",
+        (uid,),
+    ).fetchall()
+    notifications = conn.execute(
+        "SELECT id, level, title, message, is_read, link, created_at FROM user_notifications WHERE user_id = ? ORDER BY created_at DESC",
+        (uid,),
+    ).fetchall()
+    companion_devices = conn.execute(
+        "SELECT id, device_name, platform, status, allowed_roots_json, paired_at, last_seen_at, created_at FROM companion_devices WHERE user_id = ? ORDER BY created_at DESC",
+        (uid,),
+    ).fetchall()
+    companion_actions = conn.execute(
+        "SELECT id, device_id, action_type, risk_level, status, approval_id, error, created_at, updated_at FROM companion_actions WHERE user_id = ? ORDER BY created_at DESC",
+        (uid,),
+    ).fetchall()
+    web_monitors = conn.execute(
+        "SELECT id, url, label, last_title, last_checked_at, changed, created_at FROM web_monitors WHERE user_id = ? ORDER BY created_at DESC",
+        (uid,),
+    ).fetchall()
     settings = _get_user_settings(conn, uid)
 
     parsed_chats = []
@@ -313,6 +349,13 @@ def export_user_data():
         "lab_completions": [dict(row) for row in lab_completions],
         "hackathons": [dict(row) for row in hackathons],
         "video_search_usage": [dict(row) for row in video_search_usage],
+        "memories": [dict(row) for row in memories],
+        "jarvis_tasks": [dict(row) for row in jarvis_tasks],
+        "jarvis_approvals": [dict(row) for row in jarvis_approvals],
+        "notifications": [dict(row) for row in notifications],
+        "companion_devices": [dict(row) for row in companion_devices],
+        "companion_actions": [dict(row) for row in companion_actions],
+        "web_monitors": [dict(row) for row in web_monitors],
     }
 
     log_audit(uid, "data_exported")
@@ -338,6 +381,15 @@ def delete_account():
     conn.execute("DELETE FROM image_generation_usage WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM chat_generated_images WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM video_search_usage WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM jarvis_approvals WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM jarvis_task_steps WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM jarvis_tasks WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM user_memories WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM user_notifications WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM companion_actions WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM companion_nonces WHERE device_id IN (SELECT id FROM companion_devices WHERE user_id = ?)", (uid,))
+    conn.execute("DELETE FROM companion_devices WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM web_monitors WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM chats WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM notes WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM user_settings WHERE user_id = ?", (uid,))

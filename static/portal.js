@@ -85,7 +85,13 @@
       const panel = $("#globalPopover");
       if (!panel) return;
       panel.hidden = !panel.hidden;
-      panel.textContent = "Notifications will appear here when a notifications service is connected.";
+      if (!panel.hidden) {
+        if (window.tinaJarvis?.renderNotifications) {
+          window.tinaJarvis.renderNotifications(panel);
+        } else {
+          panel.textContent = "Notifications will appear here when a notifications service is connected.";
+        }
+      }
     });
     document.addEventListener("click", event => {
       const panel = $("#globalPopover");
@@ -322,6 +328,9 @@
         imagePrompt: response.image_prompt || (response.image_url ? prompt : ""),
         imageProvider: response.image_provider,
       });
+      if (window.tinaVoice?.getState?.().prefs?.auto_speak && answer) {
+        window.tinaVoice.speak(answer);
+      }
       state.refiningPrompt = "";
       if (state.imageGenMode) setImageGenMode(false);
       updateAttachmentPreview();
@@ -356,6 +365,14 @@
     });
     $$("[data-prompt]").forEach(button => button.addEventListener("click", () => { $("#chatInput").value = button.dataset.prompt; $("#chatInput").focus(); }));
     $("[data-voice-input]")?.addEventListener("click", () => {
+      const input = $("#chatInput");
+      if (window.tinaVoice?.listen) {
+        window.tinaVoice.listen({
+          targetInput: input,
+          onError: msg => toast(msg),
+        });
+        return;
+      }
       const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!Recognition) { toast("Voice input isn’t supported by this browser. You can type your question instead."); return; }
       const recognition = new Recognition(); recognition.lang = state.auth?.settings?.preferred_language || "en-US"; recognition.interimResults = false;
@@ -364,7 +381,7 @@
     });
     $("#chatMessages")?.addEventListener("click", event => {
       const copy = event.target.closest("[data-copy-reply]"); if (copy) navigator.clipboard?.writeText(copy.dataset.copyText || "").then(() => toast("Copied to clipboard.")).catch(() => toast("Could not access the clipboard."));
-      const listen = event.target.closest("[data-listen-reply]"); if (listen) { if (!("speechSynthesis" in window)) { toast("Speech playback isn’t supported in this browser."); return; } speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(listen.dataset.copyText || ""); utterance.lang = state.auth?.settings?.preferred_language || "en-US"; speechSynthesis.speak(utterance); }
+      const listen = event.target.closest("[data-listen-reply]"); if (listen) { if (window.tinaVoice?.speak) { window.tinaVoice.speak(listen.dataset.copyText || "", { force: true }); return; } if (!("speechSynthesis" in window)) { toast("Speech playback isn’t supported in this browser."); return; } speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(listen.dataset.copyText || ""); utterance.lang = state.auth?.settings?.preferred_language || "en-US"; speechSynthesis.speak(utterance); }
       const again = event.target.closest("[data-image-again]");
       if (again) {
         submitChat(again.dataset.imageAgain, null, { forceImage: true, seed: Math.floor(Math.random() * 999999) + 1 });

@@ -20,9 +20,14 @@ from routes.learning_labs import learning_labs_bp
 from routes.ai_studio import ai_studio_bp
 from routes.hackathons import hackathons_bp
 from routes.discovery import discovery_bp
+from routes.automation import automation_bp
+from routes.companion import companion_bp
 from routes.integrations import integrations_bp
+from routes.jarvis import jarvis_bp
+from routes.voice import voice_bp
 from services.api_manager import api_manager
 from services import image_service
+from services.jarvis import memory_service
 from services.http_client import ExternalAPIError
 
 
@@ -45,6 +50,10 @@ app.register_blueprint(ai_studio_bp)
 app.register_blueprint(hackathons_bp)
 app.register_blueprint(discovery_bp)
 app.register_blueprint(integrations_bp)
+app.register_blueprint(jarvis_bp)
+app.register_blueprint(voice_bp)
+app.register_blueprint(companion_bp)
+app.register_blueprint(automation_bp)
 
 
 def utc_now():
@@ -90,7 +99,8 @@ def load_session_and_verify_csrf():
     g.user_id = session.get("user_id") or 1
 
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.path.startswith("/api/"):
-        if app.config.get("ENABLE_CSRF", True):
+        # Companion daemon routes authenticate via per-device HMAC-SHA256 + timestamp + nonce
+        if not request.path.startswith("/api/companion/agent/") and app.config.get("ENABLE_CSRF", True):
             expected = session.get("csrf_token") or ""
             provided = request.headers.get("X-CSRF-Token", "")
             if not expected or not provided or not secrets.compare_digest(expected, provided):
@@ -1400,6 +1410,9 @@ def chat():
     profile_context = learning_profile_context(current_user_id())
     if profile_context:
         system_prompt += "\n\nSTUDENT-APPROVED LEARNING CONTEXT\n" + profile_context
+    approved_memories = memory_service.format_memory_context(current_user_id())
+    if approved_memories:
+        system_prompt += "\n\nUSER-APPROVED PERSONAL MEMORIES\n" + approved_memories
 
     routed = api_manager.fetch_context_for_chat(
         message,
