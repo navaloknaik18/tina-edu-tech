@@ -515,6 +515,36 @@
   function initNotes() {
     if (!$("#noteForm")) return; loadNotes(); $("[data-note-new]")?.addEventListener("click", clearNoteForm); $("[data-note-delete]")?.addEventListener("click", () => deleteNote());
     $("[data-note-explain]")?.addEventListener("click", () => { const body = $("#noteBody").value.trim(); if (!body) return; location.href = `/assistant?q=${encodeURIComponent(`Please explain these study notes in clear steps:\n\n${body.slice(0, 3000)}`)}`; });
+    $("[data-note-generate]")?.addEventListener("click", async () => {
+      const topic = $("#noteTitle").value.trim() || prompt("Enter a topic to generate study notes for:")?.trim() || "";
+      if (!topic) return;
+      const subject = $("#noteSubject").value.trim() || "General";
+      const sourceText = $("#noteBody").value.trim();
+      const btn = $("[data-note-generate]");
+      if (btn) btn.disabled = true;
+      toast("Generating study notes with TINA…");
+      try {
+        const data = await api("/api/notes/generate", {
+          method: "POST",
+          body: JSON.stringify({ topic, subject, source_text: sourceText }),
+        });
+        const note = data.note;
+        state.notes = [note, ...state.notes.filter(item => String(item.id) !== String(note.id))];
+        $("#noteId").value = note.id;
+        $("#noteTitle").value = note.title;
+        $("#noteSubject").value = note.subject || "";
+        $("#noteBody").value = note.body;
+        $("#noteUpdatedAt").textContent = `Updated ${formatDate(note.updated_at)}`;
+        $("[data-note-delete]").hidden = false;
+        $("[data-note-explain]").disabled = false;
+        renderNotesList();
+        toast("AI study notes generated and saved.");
+      } catch (error) {
+        toast(error.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
     $("#noteForm")?.addEventListener("submit", async event => { event.preventDefault(); const id = $("#noteId").value; const payload = { title: $("#noteTitle").value, subject: $("#noteSubject").value, body: $("#noteBody").value }; try { const data = await api(id ? `/api/notes/${encodeURIComponent(id)}` : "/api/notes", { method: id ? "PUT" : "POST", body: JSON.stringify(payload) }); state.notes = [data.note, ...state.notes.filter(note => String(note.id) !== String(data.note.id))]; $("#noteId").value = data.note.id; $("#noteUpdatedAt").textContent = `Updated ${formatDate(data.note.updated_at)}`; $("[data-note-delete]").hidden = false; $("[data-note-explain]").disabled = false; renderNotesList(); toast("Note saved."); } catch (error) { toast(error.message); } });
   }
 

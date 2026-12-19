@@ -95,5 +95,13 @@ Branch: `feat/jarvis-ultimate` (created from `main` at `42f2fc8`).
 **Known limitations at Phase 6:**
 - Interactive headless browser sessions require optional `playwright` (listed in `requirements-optional.txt`); fetch/extract/summarize/monitor work keyless today.
 
+### PR #4 Conflict Resolution & `f997488` Cherry-Port ✅
+- Preserved `f997488` permanently on `origin/backup/local-main-after-force`.
+- Restored `main` target to `42f2fc8` (matching `origin/backup/github-main-before-force`).
+- Ported `POST /api/notes/generate` into `routes/notes.py` (adapted to the real `notes.body` schema, wired into opt-in learning profile and approved memories, added **Generate with AI** button in `templates/pages/notes.html` & `static/portal.js`).
+- Ported and updated `API_INTEGRATIONS.md` to accurately reflect the current modular services, JARVIS, voice, companion, and browser automation architecture.
+- Added explicit `cryptography` dependency to `requirements.txt` (used by `services/automation/desktop_bridge.py` for Fernet encryption).
+- Audited: **112 URL rules, 0 duplicate routes, 12 blueprints, 22 SQLite tables**, idempotent migrations on copy of `tina.db`, zero hardcoded secrets, all JS scripts pass `node --check`, and **`93 passed`**.
+
 ## Next Phase
 - **Phase 7: Productivity, Gmail & Google Calendar** (tasks, reminders, local calendar, daily summaries, and approval-gated Gmail/Calendar adapters).
