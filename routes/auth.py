@@ -321,6 +321,18 @@ def export_user_data():
         "SELECT id, url, label, last_title, last_checked_at, changed, created_at FROM web_monitors WHERE user_id = ? ORDER BY created_at DESC",
         (uid,),
     ).fetchall()
+    user_tasks = conn.execute(
+        "SELECT id, title, notes, priority, due_date, completed, created_at, updated_at FROM user_tasks WHERE user_id = ? ORDER BY updated_at DESC",
+        (uid,),
+    ).fetchall()
+    user_reminders = conn.execute(
+        "SELECT id, title, remind_at, status, created_at FROM user_reminders WHERE user_id = ? ORDER BY remind_at ASC",
+        (uid,),
+    ).fetchall()
+    email_drafts = conn.execute(
+        "SELECT id, recipient, subject, body, status, created_at, updated_at FROM email_drafts WHERE user_id = ? ORDER BY updated_at DESC",
+        (uid,),
+    ).fetchall()
     settings = _get_user_settings(conn, uid)
 
     parsed_chats = []
@@ -356,6 +368,9 @@ def export_user_data():
         "companion_devices": [dict(row) for row in companion_devices],
         "companion_actions": [dict(row) for row in companion_actions],
         "web_monitors": [dict(row) for row in web_monitors],
+        "user_tasks": [dict(row) for row in user_tasks],
+        "user_reminders": [dict(row) for row in user_reminders],
+        "email_drafts": [dict(row) for row in email_drafts],
     }
 
     log_audit(uid, "data_exported")
@@ -390,6 +405,9 @@ def delete_account():
     conn.execute("DELETE FROM companion_nonces WHERE device_id IN (SELECT id FROM companion_devices WHERE user_id = ?)", (uid,))
     conn.execute("DELETE FROM companion_devices WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM web_monitors WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM user_tasks WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM user_reminders WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM email_drafts WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM chats WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM notes WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM user_settings WHERE user_id = ?", (uid,))

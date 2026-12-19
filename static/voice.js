@@ -28,6 +28,8 @@
     recognition: null,
     wakeRecognition: null,
     wakeActive: false,
+    continuousMode: false,
+    continuousSubmit: null,
     lastSpokenText: "",
     onTranscriptCallback: null,
   };
@@ -233,7 +235,7 @@
     }
   }
 
-  function speakWithBrowser(text, locale) {
+  function speakWithBrowser(text, locale, onComplete) {
     if (!("speechSynthesis" in window)) {
       setMode("idle");
       return false;
@@ -247,7 +249,10 @@
     utterance.volume = Math.max(0.0, Math.min(1.0, Number(state.prefs.voice_volume) ?? 1.0));
     utterance.pitch = 1.04; // warm natural female inflection without sounding artificial
     utterance.onstart = () => setMode("speaking");
-    utterance.onend = () => setMode("idle");
+    utterance.onend = () => {
+      setMode("idle");
+      if (typeof onComplete === "function") onComplete();
+    };
     utterance.onerror = () => setMode("idle");
     setMode("speaking");
     window.speechSynthesis.speak(utterance);
@@ -261,6 +266,7 @@
     interrupt();
     state.lastSpokenText = text;
     const locale = detectLangLocale(text, options.language || state.prefs.preferred_language);
+    const onComplete = typeof options.onComplete === "function" ? options.onComplete : null;
 
     if (state.neuralAvailable) {
       try {
@@ -291,10 +297,11 @@
           audio.onended = () => {
             cleanupAudio();
             setMode("idle");
+            if (onComplete) onComplete();
           };
           audio.onerror = () => {
             cleanupAudio();
-            speakWithBrowser(text, locale);
+            speakWithBrowser(text, locale, onComplete);
           };
           setMode("speaking");
           await audio.play();
@@ -304,7 +311,7 @@
         /* fallback gracefully below */
       }
     }
-    return speakWithBrowser(text, locale);
+    return speakWithBrowser(text, locale, onComplete);
   }
 
   function stopListening() {
@@ -523,6 +530,29 @@
     });
   }
 
+  function setContinuousMode(enabled, submitCallback = null) {
+    state.continuousMode = Boolean(enabled);
+    if (submitCallback) state.continuousSubmit = submitCallback;
+    const btn = $("[data-voice-continuous]");
+    if (btn) btn.setAttribute("aria-pressed", state.continuousMode ? "true" : "false");
+    if (!state.continuousMode) {
+      stop();
+    }
+    return state.continuousMode;
+  }
+
+  function afterReplySpoken() {
+    if (!state.continuousMode || !state.prefs.voice_enabled) return;
+    const input = $("#chatInput");
+    listen({
+      targetInput: input,
+      onTranscript: text => {
+        if (input) input.value = text;
+        if (typeof state.continuousSubmit === "function") state.continuousSubmit(text);
+      },
+    });
+  }
+
   window.tinaVoice = {
     speak,
     pause,
@@ -533,10 +563,13 @@
     stopListening,
     startWakeWord,
     stopWakeWord,
+    setContinuousMode,
+    afterReplySpoken,
     refreshPreferences,
     setProcessing: (active, label = "Thinking…") => setMode(active ? "processing" : "idle", label),
     getState: () => ({
       mode: state.mode,
+      continuousMode: state.continuousMode,
       neuralAvailable: state.neuralAvailable,
       prefs: { ...state.prefs },
     }),

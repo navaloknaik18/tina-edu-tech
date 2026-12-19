@@ -328,7 +328,11 @@
         imagePrompt: response.image_prompt || (response.image_url ? prompt : ""),
         imageProvider: response.image_provider,
       });
-      if (window.tinaVoice?.getState?.().prefs?.auto_speak && answer) {
+      if (window.tinaVoice?.getState?.().continuousMode && answer) {
+        window.tinaVoice.speak(answer, {
+          onComplete: () => setTimeout(() => window.tinaVoice?.afterReplySpoken?.(), 350),
+        });
+      } else if (window.tinaVoice?.getState?.().prefs?.auto_speak && answer) {
         window.tinaVoice.speak(answer);
       }
       state.refiningPrompt = "";
@@ -364,6 +368,21 @@
       submitChat(prompt, image);
     });
     $$("[data-prompt]").forEach(button => button.addEventListener("click", () => { $("#chatInput").value = button.dataset.prompt; $("#chatInput").focus(); }));
+    $("[data-voice-continuous]")?.addEventListener("click", () => {
+      if (!window.tinaVoice?.setContinuousMode) { toast("Voice mode isn’t ready in this browser."); return; }
+      const next = !window.tinaVoice.getState().continuousMode;
+      window.tinaVoice.setContinuousMode(next, text => { if (text) submitChat(text, null); });
+      if (next) {
+        toast("Continuous voice conversation enabled. Speak now or tap ∞ again to stop.");
+        window.tinaVoice.listen({
+          targetInput: $("#chatInput"),
+          onTranscript: text => { if (text) submitChat(text, null); },
+          onError: msg => toast(msg),
+        });
+      } else {
+        toast("Continuous voice conversation stopped.");
+      }
+    });
     $("[data-voice-input]")?.addEventListener("click", () => {
       const input = $("#chatInput");
       if (window.tinaVoice?.listen) {

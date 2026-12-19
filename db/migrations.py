@@ -262,6 +262,38 @@ def init_db(db_path):
                 changed INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS user_tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                notes TEXT NOT NULL DEFAULT '',
+                priority TEXT NOT NULL DEFAULT 'medium',
+                due_date TEXT NOT NULL DEFAULT '',
+                completed INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS user_reminders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                remind_at TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS email_drafts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                recipient TEXT NOT NULL DEFAULT '',
+                subject TEXT NOT NULL,
+                body TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'draft',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
         """)
 
         # Migrate existing users table if created before Phase 1
@@ -359,6 +391,15 @@ def init_db(db_path):
 
             CREATE INDEX IF NOT EXISTS idx_web_monitors_user
             ON web_monitors(user_id, created_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_user_tasks_user
+            ON user_tasks(user_id, completed, updated_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_user_reminders_user
+            ON user_reminders(user_id, status, remind_at ASC);
+
+            CREATE INDEX IF NOT EXISTS idx_email_drafts_user
+            ON email_drafts(user_id, updated_at DESC);
         """)
 
         connection.commit()

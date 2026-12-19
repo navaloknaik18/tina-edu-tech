@@ -44,3 +44,6 @@ body.light-mode .image-mode-toggle.active{color:#4d397f}
 .jarvis-agent-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px;padding:10px 14px;border-radius:14px;background:var(--surface, rgba(255,255,255,.03));border:1px solid var(--border)}
 .jarvis-agent-strip[hidden]{display:none}
 .jarvis-agent-pill{font-size:.76rem;padding:4px 10px;border-radius:999px;border:1px solid var(--border-strong, rgba(255,255,255,.16));color:var(--text);background:rgba(124,156,255,.08)}
+
+/* JARVIS Phase 3/8 — active continuous voice toggle highlight */
+.voice-button[aria-pressed="true"]{background:rgba(52,211,153,.2);border-color:#34d399;color:#34d399}

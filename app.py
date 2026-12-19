@@ -17,6 +17,8 @@ from routes.auth import auth_bp, init_oauth
 from routes.notes import notes_bp
 from routes.coding_lab import coding_lab_bp
 from routes.learning_labs import learning_labs_bp
+from routes.learning_tools import learning_tools_bp
+from routes.productivity import productivity_bp
 from routes.ai_studio import ai_studio_bp
 from routes.hackathons import hackathons_bp
 from routes.discovery import discovery_bp
@@ -27,7 +29,8 @@ from routes.jarvis import jarvis_bp
 from routes.voice import voice_bp
 from services.api_manager import api_manager
 from services import image_service
-from services.jarvis import memory_service
+from services.jarvis import memory_service, orchestrator as jarvis_orchestrator
+from services.jarvis.intent_engine import classify_jarvis_intent
 from services.http_client import ExternalAPIError
 
 
@@ -54,6 +57,8 @@ app.register_blueprint(jarvis_bp)
 app.register_blueprint(voice_bp)
 app.register_blueprint(companion_bp)
 app.register_blueprint(automation_bp)
+app.register_blueprint(learning_tools_bp)
+app.register_blueprint(productivity_bp)
 
 
 def utc_now():
@@ -836,6 +841,71 @@ CAREERS = {
             "IoT Support Associate",
             "Field Technology Assistant"
         ]
+    },
+
+    "bba": {
+        "id": "bba",
+        "title": "BBA & Business Management",
+        "category": "Business",
+        "level": "Beginner to Advanced",
+        "description": "Build foundations in management, finance, marketing, analytics, operations, and leadership.",
+        "duration": "12–18 months",
+        "steps": [
+            {
+                "title": "Management & economics foundations",
+                "topics": [
+                    "Principles of management",
+                    "Business communication",
+                    "Microeconomics",
+                    "Macroeconomics",
+                    "Organizational behavior"
+                ],
+                "project": "Write a concise case study comparing two local businesses."
+            },
+            {
+                "title": "Accounting & finance",
+                "topics": [
+                    "Financial accounting basics",
+                    "Balance sheet and P&L",
+                    "Budgeting",
+                    "Corporate finance basics",
+                    "Spreadsheet financial modeling"
+                ],
+                "project": "Build a monthly student startup budget in a spreadsheet."
+            },
+            {
+                "title": "Marketing & strategy",
+                "topics": [
+                    "Marketing mix (4Ps)",
+                    "Consumer behavior",
+                    "Digital marketing basics",
+                    "SWOT and Porter's Five Forces",
+                    "Brand positioning"
+                ],
+                "project": "Create a go-to-market plan for a campus product idea."
+            },
+            {
+                "title": "Business analytics & operations",
+                "topics": [
+                    "Excel formulas and pivot tables",
+                    "SQL basics",
+                    "KPI dashboards",
+                    "Supply chain basics",
+                    "Project management fundamentals"
+                ],
+                "project": "Analyze a sample sales dataset and summarize 3 insights."
+            }
+        ],
+        "skills": [
+            "Communication", "Excel", "Accounting", "Marketing",
+            "Financial modeling", "Data analysis", "SQL", "Presentation"
+        ],
+        "roles": [
+            "Business Analyst Trainee",
+            "Marketing Associate",
+            "Operations Executive",
+            "Junior Financial Analyst"
+        ]
     }
 }
 
@@ -990,6 +1060,7 @@ Do not mention internal review instructions.
 app.extensions["tina_ai_client"] = client
 app.extensions["tina_generate_verified_answer"] = generate_verified_answer
 app.extensions["tina_profile_context"] = learning_profile_context
+app.extensions["tina_careers"] = CAREERS
 
 
 def valid_chat_id(value):
@@ -1074,10 +1145,8 @@ def get_progress_summary(user_id=None):
     completed = len(completed_ids)
     tracked = len(items)
 
-    percentage = (
-        round((completed / total_tasks) * 100)
-        if total_tasks else 0
-    )
+    raw_pct = (completed / total_tasks) * 100 if total_tasks else 0
+    percentage = max(1, round(raw_pct)) if completed > 0 else 0
 
     by_career = {}
     for career_id, career in CAREERS.items():
@@ -1357,7 +1426,56 @@ def chat():
     mode = clean_text(data.get("mode"), 20).lower()
     previous_image_prompt = clean_text(data.get("previous_image_prompt"), 1000)
 
+    # Honest video-generation check: never pretend a video exists without a configured provider
+    if mode == "video" or (
+        mode != "text"
+        and re.search(r"\b(generate|create|make|render|produce)\b.{0,24}\b(video|animation clip|mp4)\b", message, re.I)
+    ):
+        return jsonify({
+            "success": True,
+            "reply": (
+                "Video generation is not connected to this TINA installation yet because no free or configured "
+                "video provider adapter is active. I can still generate an educational image, create a slide deck "
+                "outline, or find verified learning videos in the Learning Studio."
+            ),
+            "routed_service": "video_unavailable",
+            "routed_agent": "document",
+            "video_available": False,
+            "sources": [],
+        })
+
     if mode != "text":
+        jarvis_cls = classify_jarvis_intent(message, ai_client=None)
+        if jarvis_cls["source"] == "jarvis_rule" and jarvis_cls["intent"] in (
+            "memory", "voice", "desktop", "browser", "communication",
+            "productivity", "presentation", "monitoring", "iot",
+        ):
+            try:
+                uid = current_user_id()
+                res = jarvis_orchestrator.orchestrate_request(
+                    uid,
+                    message,
+                    ai_client=client,
+                    model=GROQ_MODEL,
+                    answer_fn=generate_verified_answer if client else None,
+                    profile_context=learning_profile_context(uid),
+                    execute=True,
+                )
+                return jsonify({
+                    "success": True,
+                    "reply": res["reply"],
+                    "routed_service": jarvis_cls["intent"],
+                    "routed_agent": res["agent"]["id"],
+                    "routed_agent_name": res["agent"]["name"],
+                    "task_id": res["task"]["id"],
+                    "task_status": res["task"]["status"],
+                    "approvals": res["approvals"],
+                    "sources": res.get("sources", []),
+                })
+            except Exception:
+                app.logger.exception("Unified JARVIS chat routing failed")
+                return error_response("TINA could not coordinate that assistant workflow right now.", 500)
+
         intent, _ = api_manager.classify_intent(message, ai_client=client, model=GROQ_MODEL)
     else:
         intent = "general"

@@ -1,10 +1,13 @@
 """Base contract enforcing explicit per-agent tool allowlists and structured outputs."""
 
 from dataclasses import dataclass, field
+import logging
 from typing import Any, Callable, Dict, List, Optional
 
 from services.jarvis import permission_manager
 from services.jarvis.agent_registry import get_agent
+
+logger = logging.getLogger("tina.agents")
 
 
 @dataclass
@@ -44,7 +47,9 @@ class BaseAgent:
     def check_tool(self, tool_name: str) -> Dict[str, Any]:
         auth = permission_manager.authorize_tool(self.agent_id, tool_name)
         if not auth["allowed"]:
+            logger.warning("Agent '%s' blocked from unauthorized tool '%s'", self.agent_id, tool_name)
             raise PermissionError(auth["reason"])
+        logger.debug("Agent '%s' authorized for tool '%s' (risk=%s)", self.agent_id, tool_name, auth["risk_level"])
         return auth
 
     def ask_llm(self, ctx: AgentContext, role_instruction: str, extra_context: str = "") -> AgentResult:

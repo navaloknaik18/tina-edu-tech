@@ -253,17 +253,29 @@ class ProductivityAgent(BaseAgent):
         conn = get_db()
         notes_count = conn.execute("SELECT COUNT(*) FROM notes WHERE user_id = ?", (ctx.user_id,)).fetchone()[0]
         hack_count = conn.execute("SELECT COUNT(*) FROM hackathons WHERE user_id = ?", (ctx.user_id,)).fetchone()[0]
+        open_tasks = conn.execute("SELECT COUNT(*) FROM user_tasks WHERE user_id = ? AND completed = 0", (ctx.user_id,)).fetchone()[0]
+        reminders = conn.execute("SELECT COUNT(*) FROM user_reminders WHERE user_id = ? AND status = 'active'", (ctx.user_id,)).fetchone()[0]
+        drafts = conn.execute("SELECT COUNT(*) FROM email_drafts WHERE user_id = ?", (ctx.user_id,)).fetchone()[0]
+        meta = {
+            "notes_count": notes_count,
+            "hackathons_count": hack_count,
+            "open_tasks": open_tasks,
+            "active_reminders": reminders,
+            "email_drafts": drafts,
+        }
         if tool_name == "task_plan":
             return AgentResult(
                 self.agent_id,
-                f"Checked your workspace ({notes_count} note(s), {hack_count} hackathon plan(s)). "
-                "Prepared draft proposal — external emails and calendar changes always require approval (Phase 7).",
-                metadata={"notes_count": notes_count, "hackathons_count": hack_count},
+                f"Workspace checked: {open_tasks} open task(s), {reminders} reminder(s), {drafts} draft(s), "
+                f"{notes_count} note(s), {hack_count} hackathon plan(s). "
+                "External emails and calendar mutations always stay as drafts until explicitly approved.",
+                metadata=meta,
             )
         return AgentResult(
             self.agent_id,
-            f"Productivity summary ready: {notes_count} saved note(s), {hack_count} hackathon plan(s). "
-            "Full tasks, reminders, Gmail, and Google Calendar connectors arrive in Phase 7.",
+            f"Productivity summary: {open_tasks} open task(s), {reminders} active reminder(s), "
+            f"{drafts} email draft(s), {notes_count} saved note(s), {hack_count} hackathon plan(s).",
+            metadata=meta,
         )
 
 

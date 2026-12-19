@@ -1,5 +1,6 @@
 """Central JARVIS Orchestrator: intent → plan → authorize → execute → audit."""
 
+import logging
 from typing import Any, Callable, Dict, List, Optional
 
 from db.connection import get_db
@@ -8,6 +9,8 @@ from services.agents.specialized import get_agent_instance
 from services.jarvis import memory_service, permission_manager, task_manager
 from services.jarvis.agent_registry import get_agent, select_agent_for_intent
 from services.jarvis.intent_engine import classify_jarvis_intent
+
+logger = logging.getLogger("tina.jarvis.orchestrator")
 
 
 def _utc_now() -> str:
@@ -349,6 +352,7 @@ def orchestrate_request(
             if result.get("sources"):
                 sources.extend(result["sources"])
         except Exception as exc:
+            logger.warning("JARVIS step failed agent=%s tool=%s err=%s", step["agent_id"], step["tool_name"], type(exc).__name__)
             failed_message = f"Step '{step['title']}' failed safely: {type(exc).__name__}"
             task_manager.update_step_status(uid, step["id"], "failed", error=failed_message)
             break
