@@ -1,0 +1,36 @@
+# Render Blueprint for TINA AI (https://tina.edu.tech)
+# Never put real secret values in this file — configure them in the Render Dashboard.
+services:
+  - type: web
+    name: tina-edu-tech
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    healthCheckPath: /api/health
+    envVars:
+      - key: TINA_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: GROQ_VERIFY_MODEL
+        value: openai/gpt-oss-20b
+      - key: GROQ_VISION_MODEL
+        value: qwen/qwen3.8-27b
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: TINA_CHAT_IMAGE_PROVIDER
+        value: pollinations
+      - key: YOUTUBE_API_KEY
+        sync: false
+      - key: TINA_IMAGE_PROVIDER
+        value: none
+      - key: SESSION_COOKIE_SECURE
+        value: "1"

@@ -103,5 +103,13 @@ Branch: `feat/jarvis-ultimate` (created from `main` at `42f2fc8`).
 - Added explicit `cryptography` dependency to `requirements.txt` (used by `services/automation/desktop_bridge.py` for Fernet encryption).
 - Audited: **112 URL rules, 0 duplicate routes, 12 blueprints, 22 SQLite tables**, idempotent migrations on copy of `tina.db`, zero hardcoded secrets, all JS scripts pass `node --check`, and **`93 passed`**.
 
-## Next Phase
-- **Phase 7: Productivity, Gmail & Google Calendar** (tasks, reminders, local calendar, daily summaries, and approval-gated Gmail/Calendar adapters).
+### Final Integration & Production Readiness Pass ✅
+- **Unified `/api/chat` + JARVIS:** Operational intents (`memory`, `voice`, `desktop`, `browser`, `communication`, `productivity`, `presentation`, `monitoring`, `iot`) route through `orchestrator.orchestrate_request` inside the single `/api/chat` conversation stream; explicit video generation requests return an honest `video_unavailable` response.
+- **Voice Continuous Mode:** Added `setContinuousMode` / `afterReplySpoken` + `onComplete` callback in `static/voice.js` and `∞` toggle button on `/assistant` (never listens hidden; Stop/Interrupt works immediately).
+- **Agent Observability:** Added structured logging in `services/agents/base_agent.py` and `services/jarvis/orchestrator.py`.
+- **Learning & Career (`routes/learning_tools.py`, `app.py`):** Added `bba` career roadmap, deterministic Mermaid flowcharts (`/api/learning/flowchart`), Groq quiz generator (`/api/learning/quiz`), safe PDF upload/Q&A (`/api/learning/pdf`, optional `pypdf`), and deterministic resume skill-gap analysis (`/api/careers/analyze-resume`).
+- **Productivity (`routes/productivity.py`, `db/migrations.py`, `routes/auth.py`):** Added `user_tasks`, `user_reminders`, and `email_drafts` (drafts only — never auto-sends), wired into export/delete and `ProductivityAgent`.
+- **Deployment & Docs:** Added `render.yaml` and `PROJECT_STATUS.md`.
+
+## Remaining Provider-Gated / Future Items
+- Live Gmail/Calendar OAuth, binary `.pptx` export, live video provider adapter, interactive Playwright runner, screenshot GUI plugin, and IoT device drivers.
