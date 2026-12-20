@@ -47,3 +47,51 @@ body.light-mode .image-mode-toggle.active{color:#4d397f}
 
 /* JARVIS Phase 3/8 — active continuous voice toggle highlight */
 .voice-button[aria-pressed="true"]{background:rgba(52,211,153,.2);border-color:#34d399;color:#34d399}
+
+/* ChatGPT-level response formatting, syntax-highlighted code blocks, tables, math & streaming */
+.message-body{min-width:0;overflow-wrap:anywhere}
+.message-body>:first-child{margin-top:0}
+.message-body>:last-child{margin-bottom:0}
+.message-body p{margin:6px 0;color:#e3e6f1;font-size:12px;line-height:1.65;white-space:normal}
+.message-body code{padding:1px 5px;border:1px solid var(--border);border-radius:5px;background:rgba(156,119,255,.12);color:#dfd4ff;font:11px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace}
+.message-body a{color:#b9a1ff;text-decoration:underline;text-underline-offset:2px}
+.message-body a:hover{color:#e2d8ff}
+.chat-md-h{margin:12px 0 6px;color:#f3f4ff;font-family:Manrope,sans-serif;font-weight:700;line-height:1.3}
+.chat-md-h1,.chat-md-h2{font-size:14px}
+.chat-md-h3,.chat-md-h4{font-size:12.5px}
+.chat-list{margin:6px 0;padding-left:20px;color:#e3e6f1;font-size:12px;line-height:1.6}
+.chat-list li{margin:3px 0}
+.chat-quote{margin:8px 0;padding:8px 12px;border-left:3px solid var(--purple);border-radius:0 8px 8px 0;background:rgba(156,119,255,.08);color:#d8dcf0;font-size:11.5px;line-height:1.55}
+.chat-hr{margin:12px 0;border:0;border-top:1px solid var(--border)}
+.chat-math-block{margin:9px 0;padding:9px 12px;border:1px solid rgba(156,119,255,.24);border-radius:9px;background:rgba(13,19,38,.78);color:#ebe5ff;font:12px/1.6 'Cambria Math',Georgia,serif;text-align:center;overflow-x:auto}
+.chat-math-inline{padding:1px 4px;border-radius:4px;background:rgba(156,119,255,.1);color:#e9e1ff;font-family:'Cambria Math',Georgia,serif}
+.chat-table-wrap{margin:9px 0;overflow-x:auto;border:1px solid var(--border);border-radius:9px}
+.chat-table{width:100%;border-collapse:collapse;font-size:11px;text-align:left}
+.chat-table th,.chat-table td{padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+.chat-table th{background:rgba(156,119,255,.1);color:#f3f4ff;font-weight:700;white-space:nowrap}
+.chat-table tr:last-child td{border-bottom:0}
+.chat-code-block{margin:10px 0;border:1px solid var(--border-strong);border-radius:10px;overflow:hidden;background:#0a0f20;max-width:100%}
+.chat-code-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid var(--border);background:rgba(255,255,255,.04)}
+.chat-code-lang{color:var(--muted);font:700 9px/1 ui-monospace,SFMono-Regular,Consolas,monospace;text-transform:uppercase;letter-spacing:.08em}
+.chat-copy-code-btn{padding:3px 8px;border:1px solid var(--border-strong);border-radius:6px;background:rgba(255,255,255,.04);color:#d7ddef;font-size:9px;font-weight:700;cursor:pointer}
+.chat-copy-code-btn:hover{border-color:var(--purple);color:#fff}
+.chat-code-block pre{margin:0;padding:11px 12px;overflow-x:auto;font:11.5px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:#e6ebff}
+.chat-code-block pre code{padding:0;border:0;background:transparent;color:inherit;font:inherit}
+.tok-kw{color:#c09dff;font-weight:600}
+.tok-str{color:#86e5b8}
+.tok-num{color:#f4c673}
+.tok-com{color:#7d89ab;font-style:italic}
+.chat-sources{margin-top:8px;padding-top:6px;border-top:1px solid var(--border)}
+.message-tools{flex-wrap:wrap}
+.message-body.is-streaming::after{content:"▋";display:inline-block;margin-left:2px;color:var(--purple);animation:tinaStreamCursor .8s steps(2,end) infinite}
+@keyframes tinaStreamCursor{0%,100%{opacity:1}50%{opacity:0}}
+body.light-mode .message-body p,body.light-mode .chat-list{color:#262e45}
+body.light-mode .chat-md-h{color:#171d32}
+body.light-mode .message-body code{background:#f0ecff;color:#4a357d;border-color:rgba(78,62,139,.18)}
+body.light-mode .chat-quote{background:#f3efff;color:#393058}
+body.light-mode .chat-math-block{background:#f6f4ff;color:#312554;border-color:rgba(78,62,139,.2)}
+body.light-mode .chat-math-inline{background:#efeaff;color:#3d2b6c}
+body.light-mode .chat-table th{background:#f2effd;color:#2a2346}
+body.light-mode .chat-code-block{background:#151b2f;border-color:rgba(58,72,117,.28)}
+body.light-mode .chat-code-header{background:#1c243d}
+body.light-mode .chat-code-lang{color:#a8b3d1}

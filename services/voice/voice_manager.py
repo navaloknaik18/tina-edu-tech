@@ -84,7 +84,14 @@ _CODE_BLOCK_RE = re.compile(r"```[\s\S]*?```")
 _INLINE_CODE_RE = re.compile(r"`([^`]+)`")
 _URL_RE = re.compile(r"https?://\S+")
 _MARKDOWN_LINK_RE = re.compile(r"\[([^\]]+)\]\([^\)]+\)")
-_SYMBOL_NOISE_RE = re.compile(r"[*_~#>|]+")
+_CITATION_NUM_RE = re.compile(r"\[\s*\d+(?:\s*,\s*\d+)*\s*\]")
+_DISPLAY_MATH_RE = re.compile(r"\$\$([\s\S]*?)\$\$")
+_INLINE_MATH_RE = re.compile(r"(?<!\\)\$(?!\s|\d+(?:\.\d+)?\s)([^$\n]{1,120})(?<!\s)\$")
+_LATEX_CMD_RE = re.compile(r"\\(?:frac|sqrt|times|cdot|div|pm|leq|geq|neq|approx|sum|int|alpha|beta|gamma|delta|theta|pi|sigma|lambda|omega|text|mathrm|mathbf)\b")
+_TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{2,}:?(?:\s*\|\s*:?-{2,}:?)+\s*\|?\s*$", re.M)
+_HR_RE = re.compile(r"^\s*([-*_])\1{2,}\s*$", re.M)
+_SYMBOL_NOISE_RE = re.compile(r"[*_~#>\\{}^]+")
+_PIPE_RE = re.compile(r"\s*\|\s*")
 _WHITESPACE_RE = re.compile(r"\s+")
 
 _TELUGU_RE = re.compile(r"[\u0C00-\u0C7F]")
@@ -100,16 +107,31 @@ def list_voices() -> List[Dict[str, str]]:
     return [dict(v) for v in VOICE_CATALOG]
 
 
+def _clean_math_fragment(match: re.Match) -> str:
+    inner = match.group(1)
+    inner = re.sub(r"\\frac\{([^}]+)\}\{([^}]+)\}", r" \1 over \2 ", inner)
+    inner = _LATEX_CMD_RE.sub(" ", inner)
+    inner = re.sub(r"[{}^_]", " ", inner)
+    return f" {inner} "
+
+
 def sanitize_for_speech(text: str, max_chars: int = 1800) -> str:
-    """Strip markdown/code/URL noise so TINA speaks naturally instead of reading syntax."""
+    """Strip markdown, code, math delimiters, tables, citations, and URLs for natural speech."""
     if not isinstance(text, str):
         return ""
     cleaned = _CODE_BLOCK_RE.sub(" (code example omitted for speech) ", text)
+    cleaned = _TABLE_SEP_RE.sub(" ", cleaned)
+    cleaned = _HR_RE.sub(" ", cleaned)
+    cleaned = _DISPLAY_MATH_RE.sub(_clean_math_fragment, cleaned)
+    cleaned = _INLINE_MATH_RE.sub(_clean_math_fragment, cleaned)
     cleaned = _MARKDOWN_LINK_RE.sub(r"\1", cleaned)
+    cleaned = _CITATION_NUM_RE.sub(" ", cleaned)
     cleaned = _INLINE_CODE_RE.sub(r"\1", cleaned)
     cleaned = _URL_RE.sub(" ", cleaned)
+    cleaned = _PIPE_RE.sub(", ", cleaned)
     cleaned = _SYMBOL_NOISE_RE.sub(" ", cleaned)
-    cleaned = _WHITESPACE_RE.sub(" ", cleaned).strip()
+    cleaned = re.sub(r"(?:,\s*){2,}", ", ", cleaned)
+    cleaned = _WHITESPACE_RE.sub(" ", cleaned).strip(" ,")
     return cleaned[:max_chars]
 
 
