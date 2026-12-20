@@ -6,7 +6,8 @@
   const FEMALE_NAME_HINTS = [
     "neerja", "shruti", "swara", "pallavi", "ava", "aria", "jenny", "sonia",
     "samantha", "karen", "moira", "tessa", "victoria", "veena", "heera",
-    "zira", "hazel", "susan", "fiona", "serena", "female", "natural",
+    "kalpana", "lekha", "ananya", "kanya", "zira", "hazel", "susan",
+    "fiona", "serena", "female", "natural",
   ];
 
   const state = {
@@ -45,15 +46,29 @@
     return "en-IN";
   }
 
+  function cleanMathForSpeech(expr) {
+    return String(expr || "")
+      .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, " $1 over $2 ")
+      .replace(/\\(?:frac|sqrt|times|cdot|div|pm|leq|geq|neq|approx|sum|int|alpha|beta|gamma|delta|theta|pi|sigma|lambda|omega|text|mathrm|mathbf)\b/g, " ")
+      .replace(/[{}^_]/g, " ");
+  }
+
   function sanitizeClientText(text) {
     return String(text || "")
       .replace(/```[\s\S]*?```/g, " code example omitted for speech ")
+      .replace(/^\s*\|?\s*:?-{2,}:?(?:\s*\|\s*:?-{2,}:?)+\s*\|?\s*$/gm, " ")
+      .replace(/^\s*([-*_])\1{2,}\s*$/gm, " ")
+      .replace(/\$\$([\s\S]*?)\$\$/g, (_, expr) => ` ${cleanMathForSpeech(expr)} `)
+      .replace(/(?<!\\)\$(?!\s|\d+(?:\.\d+)?\s)([^$\n]{1,120})(?<!\s)\$/g, (_, expr) => ` ${cleanMathForSpeech(expr)} `)
       .replace(/\[([^\]]+)\]\([^\)]+\)/g, "$1")
+      .replace(/\[\s*\d+(?:\s*,\s*\d+)*\s*\]/g, " ")
       .replace(/`([^`]+)`/g, "$1")
       .replace(/https?:\/\/\S+/g, " ")
-      .replace(/[*_~#>|]+/g, " ")
+      .replace(/\s*\|\s*/g, ", ")
+      .replace(/[*_~#>\\{}^]+/g, " ")
+      .replace(/(?:,\s*){2,}/g, ", ")
       .replace(/\s+/g, " ")
-      .trim()
+      .replace(/^[\s,]+|[\s,]+$/g, "")
       .slice(0, 1800);
   }
 
@@ -161,7 +176,7 @@
       else if (langPrefix === "en" && vlang.startsWith("en")) score += 20;
       if (FEMALE_NAME_HINTS.some(h => name.includes(h))) score += 30;
       if (name.includes("online") || name.includes("natural") || name.includes("neural")) score += 15;
-      if (/\b(male|david|mark|george|ravi|mohan)\b/.test(name)) score -= 25;
+      if (/\b(male|david|mark|george|ravi|mohan|prabhat|hemant|valluvar)\b/.test(name)) score -= 25;
       return { voice: v, score };
     });
     scored.sort((a, b) => b.score - a.score);
@@ -553,8 +568,15 @@
     });
   }
 
+  function replay(rawText = "", options = {}) {
+    const target = String(rawText || state.lastSpokenText || "").trim();
+    if (!target) return Promise.resolve(false);
+    return speak(target, { ...options, force: true });
+  }
+
   window.tinaVoice = {
     speak,
+    replay,
     pause,
     resume,
     stop,
@@ -571,6 +593,7 @@
       mode: state.mode,
       continuousMode: state.continuousMode,
       neuralAvailable: state.neuralAvailable,
+      lastSpokenText: state.lastSpokenText,
       prefs: { ...state.prefs },
     }),
   };

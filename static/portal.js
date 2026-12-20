@@ -111,18 +111,176 @@
     });
     getCSRF().catch(() => {});
   }
+  function escapeHtml(value) {
+    return String(value || "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+  }
+  function highlightEscapedCode(escapedCode, lang) {
+    const safeLang = String(lang || "").toLowerCase();
+    const isSql = safeLang === "sql";
+    const isPy = safeLang === "py" || safeLang === "python";
+    const pattern = new RegExp(
+      isSql
+        ? "(--[^\\n]*|&#39;(?:\\\\.|[^&#\\n]|&(?!#39;))*&#39;|&quot;(?:\\\\.|&(?!quot;)|[^&])*&quot;|\\b(?:SELECT|FROM|WHERE|JOIN|INNER|LEFT|RIGHT|ON|GROUP|BY|ORDER|ASC|DESC|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|DROP|ALTER|LIMIT|AS|AND|OR|NOT|NULL|TRUE|FALSE|COUNT|SUM|AVG|MAX|MIN|DISTINCT|HAVING|UNION)\\b|\\b\\d+(?:\\.\\d+)?\\b)"
+        : isPy
+          ? "(#[^\\n]*|&#39;(?:\\\\.|&(?!#39;)|[^&\\n])*&#39;|&quot;(?:\\\\.|&(?!quot;)|[^&\\n])*&quot;|\\b(?:def|class|return|if|elif|else|for|while|break|continue|pass|import|from|as|try|except|finally|raise|with|lambda|yield|async|await|and|or|not|in|is|None|True|False)\\b|\\b\\d+(?:\\.\\d+)?\\b)"
+          : "(\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*|#[^\\n]*|&#39;(?:\\\\.|&(?!#39;)|[^&\\n])*&#39;|&quot;(?:\\\\.|&(?!quot;)|[^&\\n])*&quot;|\\b(?:function|const|let|var|return|if|else|for|while|do|switch|case|break|continue|class|new|import|export|from|try|catch|finally|throw|async|await|true|false|null|undefined|void|int|float|double|char|bool|boolean|public|private|static|struct|include|using|namespace|printf|cout|cin)\\b|\\b\\d+(?:\\.\\d+)?\\b)",
+      isSql ? "gi" : "g"
+    );
+    return escapedCode.replace(pattern, match => {
+      if (match.startsWith("//") || match.startsWith("/*") || match.startsWith("--") || match.startsWith("#")) return `<span class="tok-com">${match}</span>`;
+      if (match.startsWith("&quot;") || match.startsWith("&#39;")) return `<span class="tok-str">${match}</span>`;
+      if (/^\d/.test(match)) return `<span class="tok-num">${match}</span>`;
+      return `<span class="tok-kw">${match}</span>`;
+    });
+  }
+  function formatInlineMarkdown(escapedText) {
+    const tokens = [];
+    const stash = html => {
+      const id = `\u0000${tokens.length}\u0000`;
+      tokens.push(html);
+      return id;
+    };
+    let out = String(escapedText || "");
+    out = out.replace(/`([^`\n]+)`/g, (_, code) => stash(`<code>${code}</code>`));
+    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => stash(`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`));
+    out = out.replace(/(?<!\\)\$(?!\s|\d+(?:\.\d+)?\s)(?!\d+(?:\.\d+)?\$)([^$\n]{1,120})(?<!\s)\$/g, (_, expr) => stash(`<span class="chat-math-inline">${expr}</span>`));
+    out = out.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    out = out.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+    return out.replace(/\u0000(\d+)\u0000/g, (_, idx) => tokens[Number(idx)] || "");
+  }
+  function renderMarkdownBlocks(escapedPart) {
+    const lines = escapedPart.split("\n");
+    const out = [];
+    const isTableSep = line => /^\s*\|?\s*:?-{2,}:?(?:\s*\|\s*:?-{2,}:?)+\s*\|?\s*$/.test(line);
+    const splitCells = line => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
+
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (!line.trim()) { i += 1; continue; }
+
+      // Display math block $$...$$
+      if (line.trim().startsWith("$$")) {
+        let mathLines = [];
+        const rest = line.trim().slice(2);
+        if (rest.includes("$$")) {
+          const endIdx = rest.indexOf("$$");
+          mathLines.push(rest.slice(0, endIdx).trim());
+        } else {
+          if (rest.trim()) mathLines.push(rest);
+          i += 1;
+          while (i < lines.length && !lines[i].includes("$$")) {
+            mathLines.push(lines[i]);
+            i += 1;
+          }
+          if (i < lines.length) {
+            const closing = lines[i].split("$$")[0].trim();
+            if (closing) mathLines.push(closing);
+          }
+        }
+        out.push(`<div class="chat-math-block">${mathLines.join("<br>")}</div>`);
+        i += 1;
+        continue;
+      }
+
+      // Horizontal rule
+      if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
+        out.push('<hr class="chat-hr">');
+        i += 1;
+        continue;
+      }
+
+      // Headings (# through ####)
+      const hMatch = line.match(/^(#{1,4})\s+(.+)$/);
+      if (hMatch) {
+        const tag = hMatch[1].length <= 2 ? "h3" : "h4";
+        out.push(`<${tag} class="chat-md-h chat-md-h${hMatch[1].length}">${formatInlineMarkdown(hMatch[2])}</${tag}>`);
+        i += 1;
+        continue;
+      }
+
+      // Markdown table
+      if (line.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        const headers = splitCells(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+          rows.push(splitCells(lines[i]));
+          i += 1;
+        }
+        const thead = `<thead><tr>${headers.map(h => `<th>${formatInlineMarkdown(h)}</th>`).join("")}</tr></thead>`;
+        const tbody = `<tbody>${rows.map(r => `<tr>${headers.map((_, ci) => `<td>${formatInlineMarkdown(r[ci] || "")}</td>`).join("")}</tr>`).join("")}</tbody>`;
+        out.push(`<div class="chat-table-wrap"><table class="chat-table">${thead}${tbody}</table></div>`);
+        continue;
+      }
+
+      // Blockquote (">" is already escaped to "&gt;")
+      if (/^\s*&gt;\s?/.test(line)) {
+        const qLines = [];
+        while (i < lines.length && /^\s*&gt;\s?/.test(lines[i])) {
+          qLines.push(lines[i].replace(/^\s*&gt;\s?/, ""));
+          i += 1;
+        }
+        out.push(`<blockquote class="chat-quote">${qLines.map(formatInlineMarkdown).join("<br>")}</blockquote>`);
+        continue;
+      }
+
+      // Unordered list
+      if (/^\s*[-*+]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+          items.push(lines[i].replace(/^\s*[-*+]\s+/, ""));
+          i += 1;
+        }
+        out.push(`<ul class="chat-list">${items.map(it => `<li>${formatInlineMarkdown(it)}</li>`).join("")}</ul>`);
+        continue;
+      }
+
+      // Ordered list
+      if (/^\s*\d+\.\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+          items.push(lines[i].replace(/^\s*\d+\.\s+/, ""));
+          i += 1;
+        }
+        out.push(`<ol class="chat-list">${items.map(it => `<li>${formatInlineMarkdown(it)}</li>`).join("")}</ol>`);
+        continue;
+      }
+
+      // Regular paragraph
+      const pLines = [];
+      while (
+        i < lines.length &&
+        lines[i].trim() &&
+        !lines[i].trim().startsWith("$$") &&
+        !/^\s*([-*_])\1{2,}\s*$/.test(lines[i]) &&
+        !/^(#{1,4})\s+/.test(lines[i]) &&
+        !/^\s*&gt;\s?/.test(lines[i]) &&
+        !/^\s*[-*+]\s+/.test(lines[i]) &&
+        !/^\s*\d+\.\s+/.test(lines[i]) &&
+        !(lines[i].includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1]))
+      ) {
+        pLines.push(lines[i]);
+        i += 1;
+      }
+      out.push(`<p>${pLines.map(formatInlineMarkdown).join("<br>")}</p>`);
+    }
+    return out.join("");
+  }
   function safeMarkdown(input) {
-    const escaped = String(input || "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-    const chunks = escaped.split(/```([\s\S]*?)```/g);
-    return chunks.map((part, index) => {
-      if (index % 2) return `<pre><code>${part.replace(/^\w+\s*\n/, "")}</code></pre>`;
-      return part.split(/\n{2,}/).map(paragraph => {
-        let html = paragraph.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-        html = html.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
-        html = html.replace(/^### (.+)$/gm, "<b>$1</b>").replace(/\n/g, "<br>");
-        return html ? `<p>${html}</p>` : "";
-      }).join("");
-    }).join("");
+    const escaped = escapeHtml(input).replace(/\r\n/g, "\n");
+    const chunks = escaped.split(/```([^\n`]*)\n?([\s\S]*?)```/g);
+    let html = "";
+    for (let i = 0; i < chunks.length; i += 3) {
+      html += renderMarkdownBlocks(chunks[i] || "");
+      if (i + 2 < chunks.length) {
+        const lang = (chunks[i + 1] || "").trim().toLowerCase().replace(/[^a-z0-9+#._-]/g, "");
+        const rawCode = chunks[i + 2] || "";
+        const label = lang || "code";
+        html += `<div class="chat-code-block"><div class="chat-code-header"><span class="chat-code-lang">${label}</span><button type="button" class="chat-copy-code-btn" data-copy-code aria-label="Copy ${label} code">Copy</button></div><pre><code class="language-${label}">${highlightEscapedCode(rawCode, lang)}</code></pre></div>`;
+      }
+    }
+    return html;
   }
   function safeHref(url) {
     return typeof url === "string" && url.startsWith("https://") ? url : "#";
@@ -130,21 +288,12 @@
   function safeImageSrc(url) {
     return typeof url === "string" && /^\/api\/chat\/images\/\d+$/.test(url) ? url : "";
   }
-  function addChatMessage(role, content, meta = []) {
-    const list = $("#chatMessages"); if (!list) return null;
-    const opts = Array.isArray(meta) ? { sources: meta } : (meta || {});
+  function appendAssistantExtras(body, content, opts = {}) {
     const sources = Array.isArray(opts.sources) ? opts.sources : [];
     const imageUrl = safeImageSrc(opts.imageUrl || opts.image_url);
     const imagePrompt = opts.imagePrompt || opts.image_prompt || "";
     const imageProvider = opts.imageProvider || opts.image_provider || "";
-    const row = element("article", `message ${role === "user" ? "user-message" : "tina-message"}`);
-    if (role !== "user") row.append(element("span", "message-avatar", "✦"));
-    const body = element("div", "message-content");
-    const label = element("b", "", role === "user" ? "YOU" : "TINA");
-    const text = element("div", "message-body");
-    text.innerHTML = safeMarkdown(content);
-    body.append(label, text);
-    if (role !== "user" && imageUrl) {
+    if (imageUrl) {
       const fig = element("figure", "chat-generated-figure");
       const img = document.createElement("img");
       img.src = imageUrl;
@@ -154,8 +303,8 @@
       fig.append(img, cap);
       body.append(fig);
     }
-    if (role !== "user" && sources.length) {
-      const refBox = element("div", "small-note");
+    if (sources.length) {
+      const refBox = element("div", "small-note chat-sources");
       refBox.append("Sources: ");
       sources.forEach((src, index) => {
         if (!src?.url || !src.url.startsWith("https://")) return;
@@ -166,12 +315,13 @@
       });
       body.append(refBox);
     }
-    if (role !== "user" && !opts.transient) {
+    if (!opts.transient) {
       const tools = element("div", "message-tools");
       const copy = element("button", "", "Copy"); copy.type = "button"; copy.dataset.copyReply = ""; copy.dataset.copyText = content;
       const listen = element("button", "", "Listen"); listen.type = "button"; listen.dataset.listenReply = ""; listen.dataset.copyText = content;
+      const replay = element("button", "", "Replay"); replay.type = "button"; replay.dataset.replayReply = ""; replay.dataset.copyText = content;
       const regen = element("button", "", "Regenerate"); regen.type = "button"; regen.dataset.regenerate = "";
-      tools.append(copy, listen, regen);
+      tools.append(copy, listen, replay, regen);
       if (imageUrl && imagePrompt) {
         const again = element("button", "", "Generate again"); again.type = "button"; again.dataset.imageAgain = imagePrompt;
         const refine = element("button", "", "Refine image"); refine.type = "button"; refine.dataset.imageRefine = imagePrompt;
@@ -180,7 +330,24 @@
       }
       body.append(tools);
     }
-    row.append(body); list.append(row); list.scrollTop = list.scrollHeight; return row;
+  }
+  function addChatMessage(role, content, meta = []) {
+    const list = $("#chatMessages"); if (!list) return null;
+    const opts = Array.isArray(meta) ? { sources: meta } : (meta || {});
+    const row = element("article", `message ${role === "user" ? "user-message" : "tina-message"}`);
+    if (role !== "user") row.append(element("span", "message-avatar", "✦"));
+    const body = element("div", "message-content");
+    const label = element("b", "", role === "user" ? "YOU" : "TINA");
+    const text = element("div", "message-body");
+    text.innerHTML = safeMarkdown(content);
+    body.append(label, text);
+    if (role !== "user") appendAssistantExtras(body, content, opts);
+    row.append(body);
+    row._bodyEl = body;
+    row._textEl = text;
+    list.append(row);
+    list.scrollTop = list.scrollHeight;
+    return row;
   }
   function renderChatHistory() {
     const list = $("#chatHistoryList"), status = $("#chatHistoryStatus"); if (!list) return;
@@ -264,6 +431,104 @@
   function looksLikeImageRequest(text) {
     return /\b(?:generate|create|draw|illustrate|render|sketch|design|make|produce|visualize)\b(?:\s+[\w-]+){0,5}\s+\b(?:image|illustration|diagram|picture|artwork|3d\s*model(?:-style)?|visual|infographic|poster|chart|photo|sketch)\b/i.test(text);
   }
+  function speakAnswerIfEnabled(answer) {
+    if (!answer) return;
+    if (window.tinaVoice?.getState?.().continuousMode) {
+      window.tinaVoice.speak(answer, {
+        onComplete: () => setTimeout(() => window.tinaVoice?.afterReplySpoken?.(), 350),
+      });
+    } else if (window.tinaVoice?.getState?.().prefs?.auto_speak) {
+      window.tinaVoice.speak(answer);
+    }
+  }
+  async function tryStreamChat(prompt, history) {
+    const csrf = await getCSRF().catch(() => "");
+    const headers = { "Content-Type": "application/json" };
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+    const res = await fetch("/api/chat/stream", {
+      method: "POST",
+      credentials: "same-origin",
+      headers,
+      body: JSON.stringify({ message: prompt, history, mode: "auto" }),
+    });
+    const contentType = res.headers.get("content-type") || "";
+    if (!res.ok) {
+      if (contentType.includes("application/json")) {
+        const data = await res.json().catch(() => ({}));
+        const err = new Error(data.error || "TINA is unavailable right now.");
+        err.handledStatus = res.status;
+        throw err;
+      }
+      return { fallback: true };
+    }
+    if (!contentType.includes("text/event-stream") || !res.body) {
+      return { fallback: true };
+    }
+    const bubble = addChatMessage("assistant", "", { transient: true });
+    const list = $("#chatMessages");
+    if (bubble?._textEl) bubble._textEl.classList.add("is-streaming");
+    let accumulated = "";
+    let sources = [];
+    let finalReply = "";
+    let streamError = "";
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const handleEventBlock = block => {
+      let eventName = "message";
+      const dataLines = [];
+      block.split("\n").forEach(rawLine => {
+        const line = rawLine.replace(/\r$/, "");
+        if (line.startsWith("event:")) eventName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+      });
+      if (!dataLines.length) return;
+      let payload;
+      try { payload = JSON.parse(dataLines.join("\n")); } catch (_) { return; }
+      if (eventName === "meta" && Array.isArray(payload.sources)) {
+        sources = payload.sources;
+      } else if (eventName === "token" && payload.token) {
+        accumulated += payload.token;
+        if (bubble?._textEl) {
+          bubble._textEl.innerHTML = safeMarkdown(accumulated);
+          if (list) list.scrollTop = list.scrollHeight;
+        }
+      } else if (eventName === "done") {
+        finalReply = payload.reply || accumulated;
+        if (Array.isArray(payload.sources)) sources = payload.sources;
+      } else if (eventName === "error") {
+        streamError = payload.error || "TINA could not complete this response.";
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() || "";
+      blocks.forEach(handleEventBlock);
+    }
+    if (buffer.trim()) handleEventBlock(buffer);
+    if (bubble?._textEl) bubble._textEl.classList.remove("is-streaming");
+
+    if (streamError) {
+      if (bubble?._textEl) bubble._textEl.innerHTML = safeMarkdown(accumulated ? `${accumulated}\n\n> **Note:** ${streamError}` : streamError);
+      const err = new Error(streamError);
+      err.alreadyRendered = true;
+      throw err;
+    }
+    const answer = (finalReply || accumulated).trim();
+    if (!answer) {
+      bubble?.remove();
+      return { fallback: true };
+    }
+    if (bubble?._textEl) bubble._textEl.innerHTML = safeMarkdown(answer);
+    if (bubble?._bodyEl) appendAssistantExtras(bubble._bodyEl, answer, { sources });
+    if (list) list.scrollTop = list.scrollHeight;
+    return { streamed: true, answer, sources };
+  }
   async function submitChat(text, imageFile, options = {}) {
     const regenerate = !!options.regenerate;
     const forceImage = !!options.forceImage;
@@ -271,6 +536,7 @@
     const prompt = String(text || "").trim();
     if (!prompt && !imageFile) return;
 
+    window.tinaVoice?.interrupt?.();
     const isImageReq = !imageFile && (forceImage || state.imageGenMode || !!state.refiningPrompt || looksLikeImageRequest(prompt));
     const send = $("#chatSend");
     if (send) { send.disabled = true; send.textContent = isImageReq ? "Generating…" : "Thinking…"; }
@@ -285,6 +551,30 @@
 
     const history = state.chatHistory.slice(0, -1);
     try {
+      if (!imageFile && !isImageReq) {
+        try {
+          const streamed = await tryStreamChat(prompt, history);
+          if (streamed.streamed) {
+            const entry = { role: "assistant", content: streamed.answer };
+            if (streamed.sources.length) entry.sources = streamed.sources;
+            state.chatHistory.push(entry);
+            speakAnswerIfEnabled(streamed.answer);
+            state.refiningPrompt = "";
+            if (state.imageGenMode) setImageGenMode(false);
+            updateAttachmentPreview();
+            await saveChat();
+            return;
+          }
+        } catch (streamErr) {
+          if (streamErr.alreadyRendered) {
+            if (!regenerate && state.chatHistory.at(-1)?.role === "user") state.chatHistory.pop();
+            return;
+          }
+          if (streamErr.handledStatus && streamErr.handledStatus !== 404 && streamErr.handledStatus !== 405) {
+            throw streamErr;
+          }
+        }
+      }
       let response;
       if (imageFile) {
         const form = new FormData(); form.set("image", imageFile); form.set("question", prompt); form.set("history", JSON.stringify(history));
@@ -328,13 +618,7 @@
         imagePrompt: response.image_prompt || (response.image_url ? prompt : ""),
         imageProvider: response.image_provider,
       });
-      if (window.tinaVoice?.getState?.().continuousMode && answer) {
-        window.tinaVoice.speak(answer, {
-          onComplete: () => setTimeout(() => window.tinaVoice?.afterReplySpoken?.(), 350),
-        });
-      } else if (window.tinaVoice?.getState?.().prefs?.auto_speak && answer) {
-        window.tinaVoice.speak(answer);
-      }
+      speakAnswerIfEnabled(answer);
       state.refiningPrompt = "";
       if (state.imageGenMode) setImageGenMode(false);
       updateAttachmentPreview();
@@ -399,8 +683,19 @@
       recognition.onerror = () => toast("Voice input could not start. Check your browser’s microphone settings."); recognition.start();
     });
     $("#chatMessages")?.addEventListener("click", event => {
+      const copyCode = event.target.closest("[data-copy-code]");
+      if (copyCode) {
+        const codeText = copyCode.closest(".chat-code-block")?.querySelector("code")?.textContent || "";
+        navigator.clipboard?.writeText(codeText).then(() => {
+          const prev = copyCode.textContent;
+          copyCode.textContent = "Copied!";
+          setTimeout(() => { copyCode.textContent = prev || "Copy"; }, 1400);
+        }).catch(() => toast("Could not access the clipboard."));
+        return;
+      }
       const copy = event.target.closest("[data-copy-reply]"); if (copy) navigator.clipboard?.writeText(copy.dataset.copyText || "").then(() => toast("Copied to clipboard.")).catch(() => toast("Could not access the clipboard."));
       const listen = event.target.closest("[data-listen-reply]"); if (listen) { if (window.tinaVoice?.speak) { window.tinaVoice.speak(listen.dataset.copyText || "", { force: true }); return; } if (!("speechSynthesis" in window)) { toast("Speech playback isn’t supported in this browser."); return; } speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(listen.dataset.copyText || ""); utterance.lang = state.auth?.settings?.preferred_language || "en-US"; speechSynthesis.speak(utterance); }
+      const replay = event.target.closest("[data-replay-reply]"); if (replay) { if (window.tinaVoice?.replay) { window.tinaVoice.replay(replay.dataset.copyText || ""); return; } if (window.tinaVoice?.speak) { window.tinaVoice.speak(replay.dataset.copyText || "", { force: true }); return; } toast("Speech playback isn’t supported in this browser."); }
       const again = event.target.closest("[data-image-again]");
       if (again) {
         submitChat(again.dataset.imageAgain, null, { forceImage: true, seed: Math.floor(Math.random() * 999999) + 1 });

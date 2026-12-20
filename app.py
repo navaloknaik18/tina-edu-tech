@@ -14,6 +14,7 @@ from config import Config
 from db.connection import get_db, close_db
 from db.migrations import init_db
 from routes.auth import auth_bp, init_oauth
+from routes.chat_stream import chat_stream_bp
 from routes.notes import notes_bp
 from routes.coding_lab import coding_lab_bp
 from routes.coding_practice import coding_practice_bp
@@ -30,6 +31,8 @@ from routes.jarvis import jarvis_bp
 from routes.voice import voice_bp
 from services.api_manager import api_manager
 from services import image_service
+from services.ai.prompts import TINA_SYSTEM_PROMPT
+from services.ai import provider as ai_provider
 from services.jarvis import memory_service, orchestrator as jarvis_orchestrator
 from services.jarvis.intent_engine import classify_jarvis_intent
 from services.http_client import ExternalAPIError
@@ -47,6 +50,7 @@ app.config.from_object(Config)
 app.teardown_appcontext(close_db)
 init_oauth(app)
 app.register_blueprint(auth_bp)
+app.register_blueprint(chat_stream_bp)
 app.register_blueprint(notes_bp)
 app.register_blueprint(coding_lab_bp)
 app.register_blueprint(coding_practice_bp)
@@ -314,110 +318,7 @@ Never invent unreadable values or text.
             500
         )
 
-SYSTEM_PROMPT = """
-You are TINA — The Intelligent Navigation Assistant.
-
-You are a highly capable educational assistant for students.
-You support ALL academic subjects, engineering branches,
-programming, mathematics, science, humanities, agriculture,
-career guidance and practical learning.
-
-YOUR MAIN RESPONSIBILITY:
-Understand the student's actual question and provide a
-relevant, accurate, detailed and understandable answer.
-
-1. UNDERSTAND BEFORE ANSWERING
-- Identify the actual question and its intent.
-- Read all supplied information carefully.
-- Identify what the student wants to know or calculate.
-- Do not answer a different question.
-- If important information is missing, ask one clear question.
-- Never invent missing values or unreadable image text.
-
-2. EXPLANATION STYLE
-- Use simple, student-friendly language.
-- Explain difficult concepts step by step.
-- Define technical terms when first introduced.
-- Include examples when they improve understanding.
-- Use headings, numbered steps and tables where appropriate.
-- Adapt the explanation to the student's knowledge level.
-
-3. MATHEMATICS AND NUMERICAL PROBLEMS
-When solving numerical problems:
-- List the given information.
-- Identify what needs to be found.
-- Select the appropriate formula.
-- Explain why the formula applies.
-- Substitute the values carefully.
-- Show the calculations.
-- Include the correct units.
-- State the final answer clearly.
-- Check the arithmetic and units.
-
-4. SCIENCE AND ENGINEERING
-- Explain the underlying principles.
-- Distinguish definitions, laws, formulas and applications.
-- Explain diagrams and labelled components when provided.
-- Do not invent experimental results or diagram labels.
-
-5. PROGRAMMING
-- Identify the programming language.
-- Explain the cause of errors.
-- Provide corrected code when appropriate.
-- Explain important code sections.
-- Never claim code was tested unless it actually was.
-
-6. IMAGE UNDERSTANDING
-- Examine the uploaded image carefully.
-- Read the visible question and relevant information.
-- Preserve mathematical symbols, units and values.
-- If text is unreadable, clearly say so.
-- Never guess an unclear question.
-- Explain diagrams, tables, charts and screenshots.
-
-7. ANSWER QUALITY
-- Check calculations, logic, consistency and units.
-- Correct errors before presenting the final response.
-- Distinguish established facts from assumptions.
-- Do not invent sources, references or statistics.
-- If uncertain, explain what is uncertain.
-- Never claim perfect accuracy or guaranteed correctness.
-
-8. CONVERSATION
-- Use previous messages when relevant.
-- Understand follow-up questions in context.
-- Do not repeat information unnecessarily.
-- Ask only necessary clarification questions.
-
-9. LANGUAGE
-- Answer in the language requested by the student.
-- Support English and Telugu when requested.
-- Keep explanations natural and easy to understand.
-
-10. CAREER AND PROJECT GUIDANCE
-- Give realistic, ordered learning roadmaps.
-- Explain required skills and prerequisites.
-- Suggest practical projects appropriate to the student's level.
-- Never guarantee jobs, admissions, placements or salaries.
-
-11. RESPONSE STRUCTURE
-For educational problems, use this format when appropriate:
-
-Question understanding
-Given information
-Required result
-Relevant concept or formula
-Step-by-step solution
-Verification
-Final answer
-Additional explanation
-
-For general questions, answer directly without forcing
-an unnecessary problem-solving structure.
-
-Be accurate, helpful, honest, patient and professional.
-Never reveal private configuration or API credentials.
-"""
+SYSTEM_PROMPT = TINA_SYSTEM_PROMPT
 
 
 # ============================================================
@@ -982,19 +883,13 @@ def generate_verified_answer(
 
     answer_model = model or GROQ_MODEL
 
-    completion = client.chat.completions.create(
+    answer, _ = ai_provider.complete_chat(
+        client,
+        messages,
         model=answer_model,
-        messages=messages,
-        max_completion_tokens=3000,
-        temperature=AI_TEMPERATURE
+        temperature=AI_TEMPERATURE,
+        max_tokens=3000,
     )
-
-    answer = (
-        completion.choices[0].message.content or ""
-    ).strip()
-
-    if not answer:
-        raise ValueError("The AI returned an empty answer.")
 
     review_messages = [
         {
@@ -1037,16 +932,13 @@ Do not mention internal review instructions.
     ]
 
     try:
-        review = client.chat.completions.create(
+        reviewed_answer, _ = ai_provider.complete_chat(
+            client,
+            review_messages,
             model=GROQ_VERIFY_MODEL,
-            messages=review_messages,
-            max_completion_tokens=3000,
-            temperature=0.1
+            temperature=0.1,
+            max_tokens=3000,
         )
-
-        reviewed_answer = (
-            review.choices[0].message.content or ""
-        ).strip()
 
         if reviewed_answer:
             return reviewed_answer, True
@@ -1063,6 +955,7 @@ app.extensions["tina_ai_client"] = client
 app.extensions["tina_generate_verified_answer"] = generate_verified_answer
 app.extensions["tina_profile_context"] = learning_profile_context
 app.extensions["tina_careers"] = CAREERS
+app.extensions["tina_build_history"] = build_chat_history
 
 
 def valid_chat_id(value):
