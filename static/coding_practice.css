@@ -95,3 +95,16 @@ body.light-mode .cp-console-box.is-error{color:#b91c1c}
 .cp-roadmap-card[data-status="developing"] .cp-status-chip{color:#60a5fa;border-color:rgba(96,165,250,.4)}
 .cp-assess-q{padding:12px;border-radius:10px;border:1px solid var(--border);display:grid;gap:6px}
 .cp-assess-opt{display:flex;align-items:center;gap:8px;font-size:.86rem;cursor:pointer}
+
+/* Coding Arena & Interactive DSA Visualizers */
+.cp-arena-view[hidden]{display:none}
+.arena-viz-canvas{min-height:150px;padding:14px;border-radius:12px;border:1px solid var(--border);background:rgba(0,0,0,.22);display:flex;align-items:flex-end;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+body.light-mode .arena-viz-canvas{background:rgba(15,23,42,.05)}
+.viz-bar{width:34px;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#7c9cff,#4f46e5);color:#fff;font-size:.74rem;font-weight:700;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;transition:height .2s ease,background .2s ease}
+.viz-bar.active{background:linear-gradient(180deg,#fbbf24,#f59e0b)}
+.viz-bar.done{background:linear-gradient(180deg,#34d399,#059669)}
+.viz-node{padding:8px 14px;border-radius:10px;border:1px solid var(--border-strong,var(--border));background:rgba(124,156,255,.12);font-weight:700;font-size:.86rem}
+.viz-node.active{border-color:#34d399;background:rgba(52,211,153,.24);color:#34d399}
+.viz-arrow{color:var(--muted);font-weight:700;align-self:center}
+.arena-code-mini{margin:0;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.25);font-size:.76rem;overflow-x:auto;white-space:pre}
+body.light-mode .arena-code-mini{background:rgba(15,23,42,.07)}

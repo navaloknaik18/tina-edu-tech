@@ -353,6 +353,10 @@ def export_user_data():
         "SELECT id, language, kind, topic_id, title, rationale, recommended_difficulty, action_target, source, created_at FROM coding_recommendations WHERE user_id = ? ORDER BY created_at DESC",
         (uid,),
     ).fetchall()
+    coding_contests = conn.execute(
+        "SELECT id, template_id, title, difficulty, language, problem_ids_json, duration_minutes, status, score, max_score, started_at, ends_at, completed_at, created_at FROM coding_contests WHERE user_id = ? ORDER BY created_at DESC",
+        (uid,),
+    ).fetchall()
     settings = _get_user_settings(conn, uid)
 
     parsed_chats = []
@@ -396,6 +400,7 @@ def export_user_data():
         "coding_concept_mastery": [dict(row) for row in coding_concept_mastery],
         "coding_assessments": [dict(row) for row in coding_assessments],
         "coding_recommendations": [dict(row) for row in coding_recommendations],
+        "coding_contests": [dict(row) for row in coding_contests],
     }
 
     log_audit(uid, "data_exported")
@@ -439,6 +444,8 @@ def delete_account():
     conn.execute("DELETE FROM coding_concept_mastery WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM coding_assessments WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM coding_recommendations WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM coding_contest_submissions WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM coding_contests WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM chats WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM notes WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM user_settings WHERE user_id = ?", (uid,))

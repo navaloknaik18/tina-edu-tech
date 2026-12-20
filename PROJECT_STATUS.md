@@ -5,7 +5,7 @@
 > Backup archive preserved at `origin/backup/local-main-after-force` (`f997488`).
 
 ## 1. Architecture Summary
-- **Backend:** Python 3.13, Flask 3.1, SQLite (WAL + foreign keys, **31 tables**), Gunicorn (`render.yaml`), Authlib (Google OAuth 2.0), Groq SDK, Pillow, cryptography (Fernet).
+- **Backend:** Python 3.13, Flask 3.1, SQLite (WAL + foreign keys, **33 tables**), Gunicorn (`render.yaml`), Authlib (Google OAuth 2.0), Groq SDK, Pillow, cryptography (Fernet).
 - **Frontend:** Existing Jinja2 multi-page portal (`templates/base.html` + 17 pages), legacy single-page workspace at `/classic`, `static/portal.css`, `static/portal.js`, `static/voice.js`, `static/jarvis.js`.
 - **Unified Assistant Engine:** Single `/api/chat` interface integrates Groq educational chat, native image generation, honest video-unavailable notice, AND JARVIS multi-agent task orchestration (`orchestrator.orchestrate_request`) with persistent approvals and audit logs.
 - **Blueprints (15):** `ai_studio`, `auth`, `automation`, `coding_lab`, `coding_practice`, `companion`, `discovery`, `hackathons`, `integrations`, `jarvis`, `learning_labs`, `learning_tools`, `notes`, `productivity`, `voice`.

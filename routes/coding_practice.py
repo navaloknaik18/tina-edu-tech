@@ -7,7 +7,17 @@ from typing import Deque, Dict
 
 from flask import Blueprint, current_app, g, jsonify, render_template, request
 
-from services.coding import adaptive_engine, curriculum, execution_service, mentor_service, progress_service, roadmap_catalog
+from services.coding import (
+    adaptive_engine,
+    arena_service,
+    code_reviewer,
+    curriculum,
+    dsa_catalog,
+    execution_service,
+    mentor_service,
+    progress_service,
+    roadmap_catalog,
+)
 from services.jarvis import memory_service
 
 coding_practice_bp = Blueprint("coding_practice", __name__)
@@ -408,5 +418,121 @@ def create_study_plan():
     try:
         plan = adaptive_engine.build_weekly_study_plan(_uid(), language, minutes_per_day=mins)
         return jsonify({"success": True, "plan": plan})
+    except ValueError as exc:
+        return _error(str(exc), 400)
+
+
+# ---- DSA Learning Centre, AI Code Reviewer & Competitive Arena ----
+
+@coding_practice_bp.get("/api/coding/dsa/topics")
+def list_dsa():
+    difficulty = request.args.get("difficulty")
+    return jsonify({"success": True, "topics": dsa_catalog.list_dsa_topics(difficulty=difficulty)})
+
+
+@coding_practice_bp.get("/api/coding/dsa/topics/<topic_id>")
+def get_dsa_detail(topic_id: str):
+    topic = dsa_catalog.get_dsa_topic(topic_id)
+    if topic is None:
+        return _error("DSA topic not found.", 404)
+    topic["problems"] = [
+        curriculum.get_problem(pid) for pid in topic.get("problem_ids", []) if curriculum.get_problem(pid)
+    ]
+    return jsonify({"success": True, "topic": topic})
+
+
+@coding_practice_bp.post("/api/coding/review")
+def review_student_code():
+    uid = _uid()
+    if not _allow_rate(_MENTOR_HITS, uid, MENTOR_LIMIT_PER_MIN):
+        return _error("Too many review requests. Wait a moment and try again.", 429)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("Send a valid JSON request.")
+    code = str(data.get("code", "") or "")
+    language = str(data.get("language", "python")).strip().lower()
+    if language not in curriculum.LANGUAGES:
+        language = "python"
+    measured_ms = data.get("runtime_ms")
+    try:
+        measured_ms = int(measured_ms) if measured_ms is not None and not isinstance(measured_ms, bool) else None
+    except (TypeError, ValueError):
+        measured_ms = None
+    try:
+        review = code_reviewer.review_code(
+            language=language,
+            code=code[:execution_service.MAX_CODE_CHARS],
+            stderr=str(data.get("stderr", "") or "")[:1200],
+            passed_count=int(data.get("passed_count", 0) or 0),
+            total_count=int(data.get("total_count", 0) or 0),
+            measured_runtime_ms=measured_ms,
+            ai_client=current_app.extensions.get("tina_ai_client"),
+            model=current_app.config.get("GROQ_MODEL"),
+            answer_fn=current_app.extensions.get("tina_generate_verified_answer"),
+        )
+        return jsonify({"success": True, "review": review})
+    except ValueError as exc:
+        return _error(str(exc), 400)
+
+
+@coding_practice_bp.get("/api/coding/contests/templates")
+def get_contest_templates():
+    return jsonify({"success": True, "templates": arena_service.list_contest_templates()})
+
+
+@coding_practice_bp.get("/api/coding/contests")
+def list_contests():
+    return jsonify({"success": True, "contests": arena_service.list_user_contests(_uid())})
+
+
+@coding_practice_bp.post("/api/coding/contests/start")
+def start_practice_contest():
+    data = request.get_json(silent=True) or {}
+    template_id = str(data.get("template_id", "")).strip()
+    try:
+        contest = arena_service.start_contest(_uid(), template_id)
+        return jsonify({"success": True, "contest": contest}), 201
+    except LookupError as exc:
+        return _error(str(exc), 404)
+
+
+@coding_practice_bp.get("/api/coding/contests/<int:contest_id>")
+def get_contest_detail(contest_id: int):
+    contest = arena_service.get_contest(_uid(), contest_id)
+    if contest is None:
+        return _error("Contest not found.", 404)
+    return jsonify({"success": True, "contest": contest})
+
+
+@coding_practice_bp.post("/api/coding/contests/<int:contest_id>/submit")
+def submit_to_contest(contest_id: int):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("Send a valid JSON request.")
+    problem_id = str(data.get("problem_id", "")).strip()
+    test_results = data.get("test_results") if isinstance(data.get("test_results"), list) else []
+    try:
+        res = arena_service.submit_contest_problem(_uid(), contest_id, problem_id, test_results)
+        return jsonify({"success": True, **res}), 201
+    except LookupError as exc:
+        return _error(str(exc), 404)
+    except ValueError as exc:
+        return _error(str(exc), 400)
+
+
+@coding_practice_bp.post("/api/coding/contests/<int:contest_id>/finish")
+def finish_practice_contest(contest_id: int):
+    contest = arena_service.finish_contest(_uid(), contest_id)
+    if contest is None:
+        return _error("Contest not found.", 404)
+    return jsonify({"success": True, "contest": contest})
+
+
+@coding_practice_bp.get("/api/coding/interview/readiness")
+def interview_readiness():
+    language = request.args.get("language", "python").strip().lower()
+    try:
+        data = arena_service.get_interview_readiness(_uid(), language=language)
+        return jsonify({"success": True, **data})
     except ValueError as exc:
         return _error(str(exc), 400)

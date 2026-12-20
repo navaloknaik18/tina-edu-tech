@@ -384,6 +384,38 @@ def init_db(db_path):
                 source TEXT NOT NULL DEFAULT 'deterministic',
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS coding_contests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                template_id TEXT NOT NULL DEFAULT 'custom',
+                title TEXT NOT NULL,
+                difficulty TEXT NOT NULL DEFAULT 'Mixed',
+                language TEXT NOT NULL DEFAULT 'python',
+                problem_ids_json TEXT NOT NULL DEFAULT '[]',
+                duration_minutes INTEGER NOT NULL DEFAULT 30,
+                status TEXT NOT NULL DEFAULT 'active',
+                score INTEGER NOT NULL DEFAULT 0,
+                max_score INTEGER NOT NULL DEFAULT 0,
+                started_at TEXT NOT NULL,
+                ends_at TEXT NOT NULL,
+                completed_at TEXT DEFAULT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS coding_contest_submissions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                contest_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                problem_id TEXT NOT NULL,
+                language TEXT NOT NULL,
+                passed_count INTEGER NOT NULL DEFAULT 0,
+                total_count INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'failed',
+                points INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (contest_id) REFERENCES coding_contests(id) ON DELETE CASCADE
+            );
         """)
 
         # Migrate existing users table if created before Phase 1
@@ -508,6 +540,12 @@ def init_db(db_path):
 
             CREATE INDEX IF NOT EXISTS idx_coding_recommendations_user_lang
             ON coding_recommendations(user_id, language, created_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_contests_user_status
+            ON coding_contests(user_id, status, created_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_contest_subs_contest
+            ON coding_contest_submissions(contest_id, problem_id);
         """)
 
         connection.commit()

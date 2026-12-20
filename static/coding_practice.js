@@ -790,13 +790,24 @@ __tina_err__ = _err.getvalue()
     $$("#cpModeTabs .cp-tab").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
     const isProgress = mode === "progress";
     const isRoadmap = mode === "roadmap";
-    $("#cpWorkspace").hidden = isProgress || isRoadmap;
+    const isArena = mode === "arena";
+    $("#cpWorkspace").hidden = isProgress || isRoadmap || isArena;
     $("#cpProgressView").hidden = !isProgress;
     $("#cpRoadmapView").hidden = !isRoadmap;
+    if ($("#cpArenaView")) $("#cpArenaView").hidden = !isArena;
     if (isProgress) renderProgressDashboard();
     else if (isRoadmap) renderRoadmapView();
+    else if (isArena) window.tinaCodingArena?.loadArena(state.language);
     else loadProblems();
   }
+
+  window.tinaCodingWorkspace = {
+    openProblem: (mode, problemId) => {
+      switchModeTab(mode);
+      selectProblem(problemId);
+    },
+    getLanguage: () => state.language,
+  };
 
   async function init() {
     if (!$("#cpWorkspace")) return;
@@ -840,6 +851,26 @@ __tina_err__ = _err.getvalue()
     $("#cpStudyPlanBtn")?.addEventListener("click", generateStudyPlan);
     $("#cpAssessClose")?.addEventListener("click", () => { $("#cpAssessmentPanel").hidden = true; });
     $("#cpAssessSubmit")?.addEventListener("click", submitAssessmentForm);
+    $("#cpReviewBtn")?.addEventListener("click", async () => {
+      const box = $("#cpMentorReply");
+      box.textContent = "Running AI Code Reviewer…";
+      try {
+        const data = await api("/api/coding/review", {
+          method: "POST",
+          body: JSON.stringify({
+            language: state.language,
+            code: $("#cpCodeInput").value,
+            stderr: state.lastStderr,
+            passed_count: state.lastPassed,
+            total_count: state.lastTotal,
+          }),
+        });
+        const r = data.review;
+        box.textContent = `${r.summary}\n\n• Readability: ${r.readability_score}/100\n• ${r.estimated_time_complexity}\n• ${r.estimated_space_complexity}\n• Best practices: ${(r.best_practices || []).join(" | ")}`;
+      } catch (err) {
+        box.textContent = err.message;
+      }
+    });
 
     try {
       const [meta, progData] = await Promise.all([api("/api/coding/meta"), api("/api/coding/progress")]);
