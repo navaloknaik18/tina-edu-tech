@@ -1,0 +1,309 @@
+"""Flask blueprint for the TINA AI Coding Practice Agent (`/coding-practice` and `/api/coding/*`)."""
+
+import threading
+import time
+from collections import defaultdict, deque
+from typing import Deque, Dict
+
+from flask import Blueprint, current_app, g, jsonify, render_template, request
+
+from services.coding import curriculum, execution_service, mentor_service, progress_service
+from services.jarvis import memory_service
+
+coding_practice_bp = Blueprint("coding_practice", __name__)
+
+_RATE_LOCK = threading.Lock()
+_EXEC_HITS: Dict[int, Deque[float]] = defaultdict(deque)
+_MENTOR_HITS: Dict[int, Deque[float]] = defaultdict(deque)
+EXEC_LIMIT_PER_MIN = 25
+MENTOR_LIMIT_PER_MIN = 25
+
+
+def _uid() -> int:
+    return int(g.get("user_id") or 1)
+
+
+def _error(message: str, status: int = 400, **extra):
+    return jsonify({"success": False, "error": message, **extra}), status
+
+
+def _allow_rate(buckets: Dict[int, Deque[float]], uid: int, limit: int, window: float = 60.0) -> bool:
+    now = time.monotonic()
+    with _RATE_LOCK:
+        dq = buckets[uid]
+        while dq and now - dq[0] > window:
+            dq.popleft()
+        if len(dq) >= limit:
+            return False
+        dq.append(now)
+        return True
+
+
+def reset_coding_rate_limits() -> None:
+    with _RATE_LOCK:
+        _EXEC_HITS.clear()
+        _MENTOR_HITS.clear()
+
+
+@coding_practice_bp.get("/coding-practice")
+def coding_practice_page():
+    return render_template(
+        "pages/coding_practice.html",
+        active_nav="coding_practice",
+        page_title="Coding practice",
+        page_subtitle="Learn, practice, debug, and master programming with TINA Coding Mentor.",
+    )
+
+
+@coding_practice_bp.get("/api/coding/meta")
+def coding_meta():
+    uid = _uid()
+    prog = progress_service.get_progress_dashboard(uid)
+    return jsonify({
+        "success": True,
+        "mentor_name": "TINA Coding Mentor",
+        "languages": curriculum.list_languages(),
+        "modes": curriculum.MODES,
+        "runners": execution_service.get_runner_capabilities(),
+        "daily_challenge": curriculum.get_daily_challenge(),
+        "adaptive_difficulty": prog["adaptive_difficulty"],
+    })
+
+
+@coding_practice_bp.get("/api/coding/problems")
+def list_problems():
+    uid = _uid()
+    problems = curriculum.filter_problems(
+        language=request.args.get("language"),
+        mode=request.args.get("mode"),
+        level=request.args.get("level"),
+        topic=request.args.get("topic"),
+    )
+    prog = progress_service.get_progress_dashboard(uid)
+    solved = set(prog["solved_problem_ids"])
+    for p in problems:
+        p["solved"] = p["id"] in solved
+    return jsonify({"success": True, "problems": problems})
+
+
+@coding_practice_bp.get("/api/coding/problems/<problem_id>")
+def get_problem(problem_id: str):
+    uid = _uid()
+    problem = curriculum.get_problem(problem_id, include_hidden=False)
+    if problem is None:
+        return _error("Problem not found.", 404)
+
+    # Also return authoritative inputs (without exposing hidden expected outputs!)
+    full = curriculum.PROBLEMS_BY_ID[problem_id]
+    runner_cases = [
+        {"id": tc["id"], "input": tc.get("input", ""), "hidden": bool(tc.get("hidden"))}
+        for tc in full.get("test_cases", [])
+    ]
+    milestones = progress_service.get_project_milestones(uid, problem_id) if problem["mode"] == "project" else None
+    return jsonify({
+        "success": True,
+        "problem": problem,
+        "runner_cases": runner_cases,
+        "milestones": milestones,
+    })
+
+
+@coding_practice_bp.post("/api/coding/execute")
+def execute_code():
+    uid = _uid()
+    if not _allow_rate(_EXEC_HITS, uid, EXEC_LIMIT_PER_MIN):
+        return _error("Too many code execution requests. Wait a moment and try again.", 429)
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("Send a valid JSON request.")
+    language = str(data.get("language", "python")).strip().lower()
+    code = data.get("code", "")
+    stdin_input = str(data.get("stdin", "") or "")
+    try:
+        result = execution_service.execute_remote(language, code, stdin_input=stdin_input)
+        return jsonify({"success": True, **result})
+    except ValueError as exc:
+        return _error(str(exc), 400)
+    except Exception:
+        current_app.logger.exception("Remote coding sandbox error")
+        return _error("The remote execution sandbox is temporarily unavailable.", 502)
+
+
+@coding_practice_bp.post("/api/coding/submissions")
+def submit_solution():
+    uid = _uid()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("Send a valid JSON request.")
+
+    problem_id = str(data.get("problem_id", "")).strip()
+    full_problem = curriculum.PROBLEMS_BY_ID.get(problem_id)
+    if not full_problem:
+        return _error("Select a valid problem before submitting.", 404)
+
+    code = data.get("code", "")
+    if not isinstance(code, str) or not code.strip():
+        return _error("Write some code before submitting.")
+    if len(code) > execution_service.MAX_CODE_CHARS:
+        return _error(f"Code exceeds the {execution_service.MAX_CODE_CHARS} character limit.", 413)
+
+    stdin_input = str(data.get("stdin", "") or "")
+    stdout = str(data.get("stdout", "") or "")
+    stderr = str(data.get("stderr", "") or "")
+    runtime_ms = 0
+    try:
+        runtime_ms = max(0, min(int(data.get("runtime_ms", 0)), 60000))
+    except (TypeError, ValueError):
+        runtime_ms = 0
+    execution_source = str(data.get("execution_source", "browser")).strip()[:40]
+    test_results_in = data.get("test_results") if isinstance(data.get("test_results"), list) else []
+
+    # For remote languages with a configured sandbox, run authoritative server-side checks!
+    lang_info = curriculum.LANGUAGES.get(full_problem["language"], {})
+    expected_cases = full_problem.get("test_cases", [])
+    if lang_info.get("runner_type") == "remote_sandbox" and execution_service.get_runner_capabilities()["remote_sandbox"]["available"] and expected_cases:
+        computed = []
+        total_ms = 0
+        for tc in expected_cases:
+            try:
+                run_res = execution_service.execute_remote(full_problem["language"], code, tc.get("input", ""))
+                computed.append({
+                    "id": tc["id"],
+                    "stdout": run_res.get("stdout", ""),
+                    "stderr": run_res.get("stderr", ""),
+                })
+                total_ms += int(run_res.get("runtime_ms") or 0)
+            except Exception as exc:
+                computed.append({"id": tc["id"], "stdout": "", "stderr": str(exc)})
+        test_results_in = computed
+        runtime_ms = total_ms
+        execution_source = "remote_sandbox"
+
+    evaluation = execution_service.evaluate_test_results(expected_cases, test_results_in)
+    submission = progress_service.record_submission(
+        uid,
+        problem_id=problem_id,
+        language=full_problem["language"],
+        mode=full_problem["mode"],
+        topic=full_problem["topic"],
+        difficulty=full_problem["level"],
+        code=code,
+        stdin_input=stdin_input,
+        stdout=stdout,
+        stderr=stderr,
+        passed_count=evaluation["passed_count"],
+        total_count=evaluation["total_count"],
+        status=evaluation["status"],
+        runtime_ms=runtime_ms,
+        execution_source=execution_source,
+    )
+    prog = progress_service.get_progress_dashboard(uid)
+    return jsonify({
+        "success": True,
+        "submission": {
+            "id": submission["id"],
+            "status": submission["status"],
+            "passed_count": submission["passed_count"],
+            "total_count": submission["total_count"],
+            "runtime_ms": submission["runtime_ms"],
+        },
+        "evaluation": evaluation,
+        "progress": prog,
+    }), 201
+
+
+@coding_practice_bp.post("/api/coding/mentor")
+def coding_mentor():
+    uid = _uid()
+    if not _allow_rate(_MENTOR_HITS, uid, MENTOR_LIMIT_PER_MIN):
+        return _error("Too many mentor requests. Please pause briefly and try again.", 429)
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("Send a valid JSON request.")
+
+    action = str(data.get("action", "chat")).strip().lower()
+    language = str(data.get("language", "python")).strip().lower()
+    if language not in curriculum.LANGUAGES:
+        language = "python"
+    problem_id = str(data.get("problem_id", "")).strip()
+    code = str(data.get("code", "") or "")[:execution_service.MAX_CODE_CHARS]
+    question = str(data.get("question", "") or "")[:1000]
+    stderr = str(data.get("stderr", "") or "")[:1200]
+    stdout = str(data.get("stdout", "") or "")[:1200]
+    try:
+        hint_level = max(1, min(int(data.get("hint_level", 1)), 5))
+    except (TypeError, ValueError):
+        hint_level = 1
+    try:
+        passed_count = max(0, int(data.get("passed_count", 0)))
+        total_count = max(0, int(data.get("total_count", 0)))
+    except (TypeError, ValueError):
+        passed_count, total_count = 0, 0
+
+    prog = progress_service.get_progress_dashboard(uid)
+    profile_ctx_fn = current_app.extensions.get("tina_profile_context")
+    profile_ctx = profile_ctx_fn(uid) if callable(profile_ctx_fn) else ""
+    mem_ctx = memory_service.format_memory_context(uid)
+
+    try:
+        res = mentor_service.ask_mentor(
+            action=action,
+            language=language,
+            code=code,
+            question=question,
+            problem_id=problem_id,
+            hint_level=hint_level,
+            stderr=stderr,
+            stdout=stdout,
+            passed_count=passed_count,
+            total_count=total_count,
+            adaptive_difficulty=prog["adaptive_difficulty"],
+            ai_client=current_app.extensions.get("tina_ai_client"),
+            model=current_app.config.get("GROQ_MODEL"),
+            answer_fn=current_app.extensions.get("tina_generate_verified_answer"),
+            profile_context=profile_ctx,
+            memory_context=mem_ctx,
+        )
+    except Exception:
+        current_app.logger.exception("TINA Coding Mentor error")
+        return _error("TINA Coding Mentor could not respond right now. Please try again.", 502)
+
+    if problem_id:
+        progress_service.save_mentor_message(uid, problem_id, language, action, "user", question or action)
+        progress_service.save_mentor_message(uid, problem_id, language, action, "assistant", res["reply"])
+
+    return jsonify({"success": True, **res})
+
+
+@coding_practice_bp.post("/api/coding/projects/<project_id>/milestones")
+def update_milestone(project_id: str):
+    problem = curriculum.PROBLEMS_BY_ID.get(project_id)
+    if not problem or problem["mode"] != "project":
+        return _error("Project not found.", 404)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("Send a valid JSON request.")
+    try:
+        idx = int(data.get("milestone_index"))
+    except (TypeError, ValueError):
+        return _error("Provide a valid 'milestone_index'.")
+    max_len = len(problem.get("milestones", []))
+    if idx < 0 or idx >= max_len:
+        return _error("Milestone index out of range.", 400)
+    completed = bool(data.get("completed", True))
+    state = progress_service.set_project_milestone(_uid(), project_id, idx, completed)
+    prog = progress_service.get_progress_dashboard(_uid())
+    return jsonify({"success": True, "milestones": state, "progress": prog})
+
+
+@coding_practice_bp.get("/api/coding/progress")
+def get_progress():
+    return jsonify({"success": True, "progress": progress_service.get_progress_dashboard(_uid())})
+
+
+@coding_practice_bp.get("/api/coding/submissions")
+def get_submissions():
+    language = request.args.get("language")
+    return jsonify({"success": True, "submissions": progress_service.list_submissions(_uid(), language=language)})

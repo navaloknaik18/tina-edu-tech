@@ -16,6 +16,7 @@ from db.migrations import init_db
 from routes.auth import auth_bp, init_oauth
 from routes.notes import notes_bp
 from routes.coding_lab import coding_lab_bp
+from routes.coding_practice import coding_practice_bp
 from routes.learning_labs import learning_labs_bp
 from routes.learning_tools import learning_tools_bp
 from routes.productivity import productivity_bp
@@ -48,6 +49,7 @@ init_oauth(app)
 app.register_blueprint(auth_bp)
 app.register_blueprint(notes_bp)
 app.register_blueprint(coding_lab_bp)
+app.register_blueprint(coding_practice_bp)
 app.register_blueprint(learning_labs_bp)
 app.register_blueprint(ai_studio_bp)
 app.register_blueprint(hackathons_bp)

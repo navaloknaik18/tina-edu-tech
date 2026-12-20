@@ -333,6 +333,14 @@ def export_user_data():
         "SELECT id, recipient, subject, body, status, created_at, updated_at FROM email_drafts WHERE user_id = ? ORDER BY updated_at DESC",
         (uid,),
     ).fetchall()
+    coding_submissions = conn.execute(
+        "SELECT id, problem_id, language, mode, topic, difficulty, code, passed_count, total_count, status, runtime_ms, execution_source, created_at FROM coding_submissions WHERE user_id = ? ORDER BY created_at DESC",
+        (uid,),
+    ).fetchall()
+    coding_project_milestones = conn.execute(
+        "SELECT project_id, milestone_index, completed, updated_at FROM coding_project_milestones WHERE user_id = ?",
+        (uid,),
+    ).fetchall()
     settings = _get_user_settings(conn, uid)
 
     parsed_chats = []
@@ -371,6 +379,8 @@ def export_user_data():
         "user_tasks": [dict(row) for row in user_tasks],
         "user_reminders": [dict(row) for row in user_reminders],
         "email_drafts": [dict(row) for row in email_drafts],
+        "coding_submissions": [dict(row) for row in coding_submissions],
+        "coding_project_milestones": [dict(row) for row in coding_project_milestones],
     }
 
     log_audit(uid, "data_exported")
@@ -408,6 +418,9 @@ def delete_account():
     conn.execute("DELETE FROM user_tasks WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM user_reminders WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM email_drafts WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM coding_submissions WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM coding_project_milestones WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM coding_mentor_sessions WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM chats WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM notes WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM user_settings WHERE user_id = ?", (uid,))

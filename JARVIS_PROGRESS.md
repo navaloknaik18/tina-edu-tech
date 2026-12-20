@@ -111,5 +111,12 @@ Branch: `feat/jarvis-ultimate` (created from `main` at `42f2fc8`).
 - **Productivity (`routes/productivity.py`, `db/migrations.py`, `routes/auth.py`):** Added `user_tasks`, `user_reminders`, and `email_drafts` (drafts only — never auto-sends), wired into export/delete and `ProductivityAgent`.
 - **Deployment & Docs:** Added `render.yaml` and `PROJECT_STATUS.md`.
 
+### Coding Practice Agent (`feat/coding-practice-agent`) ✅
+- **Dedicated route & UI:** `/coding-practice` (`templates/pages/coding_practice.html`, `static/coding_practice.css`, `static/coding_practice.js`), linked in sidebar right beside preserved `/programming-lab`.
+- **Extensible 6-language curriculum (`services/coding/curriculum.py`):** Python, C, C++, Java, JavaScript, SQL across 6 learning modes (Learn, Practice, Debug, Challenge, Interview, Projects) + deterministic daily challenge.
+- **Safe isolated execution (`services/coding/execution_service.py`):** Zero in-Flask execution. Python runs via browser Pyodide, JavaScript via timeout-terminated Web Worker, SQL via in-memory `sql.js` WASM; C/C++/Java dispatch only to an SSRF-guarded remote Piston-compatible sandbox (`CODING_EXECUTION_PROVIDER_URL`). Server verifies actual stdout against authoritative test cases and never exposes hidden expected outputs.
+- **TINA Coding Mentor (`services/coding/mentor_service.py`):** Friendly, adaptive programming mentor supporting progressive hints, concept explanation, debugging, evaluation, alternative solutions, Big-O complexity, interview follow-ups, exercise generation, and Q&A chat (with deterministic offline fallback).
+- **Progress & DB (`db/migrations.py`, `services/coding/progress_service.py`, `routes/auth.py`):** Added `coding_submissions`, `coding_project_milestones`, and `coding_mentor_sessions`; wired into export & account deletion; tracks per-language mastery, weak topics, active days, adaptive difficulty, recommended next problem, and achievements.
+
 ## Remaining Provider-Gated / Future Items
 - Live Gmail/Calendar OAuth, binary `.pptx` export, live video provider adapter, interactive Playwright runner, screenshot GUI plugin, and IoT device drivers.
