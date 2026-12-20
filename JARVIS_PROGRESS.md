@@ -118,5 +118,11 @@ Branch: `feat/jarvis-ultimate` (created from `main` at `42f2fc8`).
 - **TINA Coding Mentor (`services/coding/mentor_service.py`):** Friendly, adaptive programming mentor supporting progressive hints, concept explanation, debugging, evaluation, alternative solutions, Big-O complexity, interview follow-ups, exercise generation, and Q&A chat (with deterministic offline fallback).
 - **Progress & DB (`db/migrations.py`, `services/coding/progress_service.py`, `routes/auth.py`):** Added `coding_submissions`, `coding_project_milestones`, and `coding_mentor_sessions`; wired into export & account deletion; tracks per-language mastery, weak topics, active days, adaptive difficulty, recommended next problem, and achievements.
 
+### Personalized Coding Roadmap & Adaptive Learning Engine (`feat/coding-practice-agent`) ✅
+- **Additive DB migrations (`db/migrations.py`, `routes/auth.py`):** Added `coding_concept_mastery`, `coding_assessments`, and `coding_recommendations` (strictly per `user_id` + `language` + `topic_id`, wired into export & account deletion).
+- **6-language roadmaps & assessments (`services/coding/roadmap_catalog.py`):** Independent 6-level dependency graphs for Python, C, C++, Java, JavaScript, and SQL plus short conceptual/output/debugging assessments (answer keys stay server-side).
+- **Adaptive engine (`services/coding/adaptive_engine.py`):** Computes mastery strictly from real DB submissions & assessments (ignores spoofed frontend scores), multi-observation thresholds (never `weak` or `mastered` on a single attempt), repeated error-signature detection, SM-2 spaced repetition revision scheduling, Skill Readiness Indicator, grounded AI recommendations with deterministic fallback, and 7-day weekly study planner.
+- **API & UI (`routes/coding_practice.py`, `templates/pages/coding_practice.html`, `static/coding_practice.css`, `static/coding_practice.js`):** Added `/api/coding/{roadmap, readiness, assessments/<lang>/<topic_id>[/submit], recommendations, study-plan}` and interactive **My Roadmap** tab with clickable topic practice, inline short quiz, readiness bar, AI recs, and weekly study plan.
+
 ## Remaining Provider-Gated / Future Items
 - Live Gmail/Calendar OAuth, binary `.pptx` export, live video provider adapter, interactive Playwright runner, screenshot GUI plugin, and IoT device drivers.

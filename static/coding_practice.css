@@ -79,3 +79,19 @@ body.light-mode .cp-console-box.is-error{color:#b91c1c}
   .cp-console-grid{grid-template-columns:1fr}
   .cp-runner-badge{margin-left:0}
 }
+
+/* Personalized Roadmap & Adaptive Learning UI */
+.cp-roadmap-view[hidden]{display:none}
+.cp-roadmap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.cp-roadmap-card{padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--surface,rgba(255,255,255,.03));display:grid;gap:8px}
+.cp-roadmap-card[data-status="mastered"]{border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.06)}
+.cp-roadmap-card[data-status="weak"]{border-color:rgba(248,113,113,.45);background:rgba(248,113,113,.06)}
+.cp-roadmap-card[data-status="needs_revision"]{border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.07)}
+.cp-roadmap-card[data-locked="true"]{opacity:.72}
+.cp-status-chip{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:2px 8px;border-radius:999px;border:1px solid var(--border);display:inline-block}
+.cp-roadmap-card[data-status="mastered"] .cp-status-chip{color:#34d399;border-color:rgba(52,211,153,.4)}
+.cp-roadmap-card[data-status="weak"] .cp-status-chip{color:#f87171;border-color:rgba(248,113,113,.4)}
+.cp-roadmap-card[data-status="needs_revision"] .cp-status-chip{color:#fbbf24;border-color:rgba(251,191,36,.4)}
+.cp-roadmap-card[data-status="developing"] .cp-status-chip{color:#60a5fa;border-color:rgba(96,165,250,.4)}
+.cp-assess-q{padding:12px;border-radius:10px;border:1px solid var(--border);display:grid;gap:6px}
+.cp-assess-opt{display:flex;align-items:center;gap:8px;font-size:.86rem;cursor:pointer}

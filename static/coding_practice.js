@@ -287,7 +287,9 @@ __tina_err__ = _err.getvalue()
         state.language = lang.id;
         renderLanguages();
         updateRunnerBadge();
-        loadProblems();
+        if (state.mode === "roadmap") renderRoadmapView();
+        else if (state.mode === "progress") renderProgressDashboard();
+        else loadProblems();
       });
       bar.append(btn);
     });
@@ -623,13 +625,176 @@ __tina_err__ = _err.getvalue()
     }
   }
 
+  let activeAssessmentTopic = null;
+
+  async function openAssessment(topicId) {
+    const panel = $("#cpAssessmentPanel");
+    const form = $("#cpAssessForm");
+    const resultBox = $("#cpAssessResult");
+    resultBox.innerHTML = "";
+    try {
+      const data = await api(`/api/coding/assessments/${encodeURIComponent(state.language)}/${encodeURIComponent(topicId)}`);
+      activeAssessmentTopic = topicId;
+      $("#cpAssessTitle").textContent = `${data.topic_title} — Assessment`;
+      form.innerHTML = "";
+      (data.questions || []).forEach((q, idx) => {
+        const card = el("div", "cp-assess-q");
+        card.append(el("b", "", `${idx + 1}. ${q.prompt}`));
+        (q.options || []).forEach((opt, oi) => {
+          const label = el("label", "cp-assess-opt");
+          const radio = document.createElement("input");
+          radio.type = "radio";
+          radio.name = q.id;
+          radio.value = String(oi);
+          label.append(radio, el("span", "", opt));
+          card.append(label);
+        });
+        form.append(card);
+      });
+      panel.hidden = false;
+      panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch (err) {
+      setStatus(err.message);
+    }
+  }
+
+  async function submitAssessmentForm() {
+    if (!activeAssessmentTopic) return;
+    const answers = {};
+    $$("#cpAssessForm input[type=radio]:checked").forEach(r => { answers[r.name] = Number(r.value); });
+    const resultBox = $("#cpAssessResult");
+    resultBox.innerHTML = "";
+    try {
+      const data = await api(`/api/coding/assessments/${encodeURIComponent(state.language)}/${encodeURIComponent(activeAssessmentTopic)}/submit`, {
+        method: "POST",
+        body: JSON.stringify({ answers }),
+      });
+      const a = data.assessment;
+      resultBox.append(el("div", `cp-tc-row ${a.passed ? "pass" : "fail"}`, `Score: ${a.score_pct}% (${a.correct_count}/${a.total_count}) — ${a.passed ? "Passed!" : "Keep practicing!"}`));
+      (a.feedback || []).forEach(fb => {
+        resultBox.append(el("p", "muted", `${fb.correct ? "✓" : "✗"} ${fb.explanation}`));
+      });
+      renderRoadmapData(data.roadmap);
+    } catch (err) {
+      resultBox.append(el("p", "muted", err.message));
+    }
+  }
+
+  function renderRoadmapData(rm) {
+    if (!rm) return;
+    $("#cpRoadmapHeading").textContent = `${rm.language.toUpperCase()} adaptive learning path`;
+    $("#cpRoadmapPct").textContent = `${rm.overall_progress_pct}%`;
+    const r = rm.readiness;
+    $("#cpReadinessTitle").textContent = `${r.current_tier} → ${r.next_tier} (${r.readiness_percentage}%)`;
+    $("#cpReadinessBar").style.width = `${r.readiness_percentage}%`;
+    $("#cpReadinessSummary").textContent = r.summary;
+
+    const grid = $("#cpRoadmapGrid");
+    grid.innerHTML = "";
+    (rm.topics || []).forEach(t => {
+      const card = el("div", "cp-roadmap-card");
+      card.dataset.status = t.effective_status;
+      card.dataset.locked = t.unlocked ? "false" : "true";
+      const top = el("div", "cp-meta-row");
+      top.append(el("span", "eyebrow", `LEVEL ${t.level} · ${t.level_title}`), el("span", "cp-status-chip", t.effective_status.replace("_", " ")));
+      card.append(top, el("b", "", t.title), el("small", "muted", (t.concepts || []).join(" · ")));
+      const barTrack = el("div", "cp-bar-track");
+      const barFill = el("div", "cp-bar-fill");
+      barFill.style.width = `${t.mastery_score}%`;
+      barTrack.append(barFill);
+      card.append(barTrack, el("small", "muted", `Mastery ${t.mastery_score}% · Confidence ${t.confidence}% · Attempts ${t.attempts}`));
+      if (t.last_error_signature) card.append(el("small", "muted", `Frequent issue: ${t.last_error_signature} (${t.error_repeat_count}×)`));
+      if (t.due_revision) card.append(el("small", "", "⏰ Due for spaced-repetition review"));
+      const btns = el("div", "cp-actions");
+      if (t.linked_problems?.length) {
+        const p = t.linked_problems[0];
+        const openBtn = el("button", "button button-secondary", "Practice topic");
+        openBtn.type = "button";
+        openBtn.addEventListener("click", () => {
+          switchModeTab(p.mode);
+          selectProblem(p.id);
+        });
+        btns.append(openBtn);
+      }
+      if (t.has_assessment) {
+        const aBtn = el("button", "button button-primary", "Short quiz");
+        aBtn.type = "button";
+        aBtn.addEventListener("click", () => openAssessment(t.id));
+        btns.append(aBtn);
+      }
+      card.append(btns);
+      grid.append(card);
+    });
+  }
+
+  async function renderRoadmapView() {
+    try {
+      const [rmData, recData] = await Promise.all([
+        api(`/api/coding/roadmap?language=${encodeURIComponent(state.language)}`),
+        api(`/api/coding/recommendations?language=${encodeURIComponent(state.language)}`),
+      ]);
+      renderRoadmapData(rmData.roadmap);
+      const list = $("#cpRecsList");
+      list.innerHTML = "";
+      (recData.recommendations || []).slice(0, 4).forEach(rec => {
+        list.append(el("div", "cp-tc-row pass", `${rec.title} — ${rec.rationale}`));
+      });
+    } catch (err) {
+      setStatus(err.message);
+    }
+  }
+
+  async function refreshRecommendations() {
+    const btn = $("#cpGenRecsBtn");
+    btn.disabled = true;
+    $("#cpCoachSummary").textContent = "Analyzing your recorded attempts…";
+    try {
+      const data = await api("/api/coding/recommendations", {
+        method: "POST",
+        body: JSON.stringify({ language: state.language }),
+      });
+      $("#cpCoachSummary").textContent = data.coach_summary;
+      const list = $("#cpRecsList");
+      list.innerHTML = "";
+      (data.recommendations || []).forEach(rec => {
+        const row = el("div", "cp-tc-row pass");
+        row.append(el("span", "cp-tc-badge", rec.recommended_difficulty), el("div", "", `${rec.title} — ${rec.rationale}`));
+        list.append(row);
+      });
+    } catch (err) {
+      $("#cpCoachSummary").textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function generateStudyPlan() {
+    const mins = Number($("#cpPlanMinutes")?.value || 45);
+    const box = $("#cpStudyPlanList");
+    box.innerHTML = "";
+    try {
+      const data = await api("/api/coding/study-plan", {
+        method: "POST",
+        body: JSON.stringify({ language: state.language, minutes_per_day: mins }),
+      });
+      (data.plan.schedule || []).forEach(item => {
+        box.append(el("div", "cp-tc-row", `${item.day} (${item.minutes} min) — ${item.focus}: ${item.activity}`));
+      });
+    } catch (err) {
+      box.append(el("p", "muted", err.message));
+    }
+  }
+
   function switchModeTab(mode) {
     state.mode = mode;
     $$("#cpModeTabs .cp-tab").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
     const isProgress = mode === "progress";
-    $("#cpWorkspace").hidden = isProgress;
+    const isRoadmap = mode === "roadmap";
+    $("#cpWorkspace").hidden = isProgress || isRoadmap;
     $("#cpProgressView").hidden = !isProgress;
+    $("#cpRoadmapView").hidden = !isRoadmap;
     if (isProgress) renderProgressDashboard();
+    else if (isRoadmap) renderRoadmapView();
     else loadProblems();
   }
 
@@ -671,6 +836,10 @@ __tina_err__ = _err.getvalue()
       $("#cpMentorInput").value = "";
       askMentor("chat", q);
     });
+    $("#cpGenRecsBtn")?.addEventListener("click", refreshRecommendations);
+    $("#cpStudyPlanBtn")?.addEventListener("click", generateStudyPlan);
+    $("#cpAssessClose")?.addEventListener("click", () => { $("#cpAssessmentPanel").hidden = true; });
+    $("#cpAssessSubmit")?.addEventListener("click", submitAssessmentForm);
 
     try {
       const [meta, progData] = await Promise.all([api("/api/coding/meta"), api("/api/coding/progress")]);

@@ -335,6 +335,55 @@ def init_db(db_path):
                 updated_at TEXT NOT NULL,
                 UNIQUE(user_id, problem_id)
             );
+
+            CREATE TABLE IF NOT EXISTS coding_concept_mastery (
+                user_id INTEGER NOT NULL,
+                language TEXT NOT NULL,
+                topic_id TEXT NOT NULL,
+                mastery_score REAL NOT NULL DEFAULT 0.0,
+                confidence REAL NOT NULL DEFAULT 0.0,
+                status TEXT NOT NULL DEFAULT 'not_started',
+                attempts INTEGER NOT NULL DEFAULT 0,
+                passes INTEGER NOT NULL DEFAULT 0,
+                fails INTEGER NOT NULL DEFAULT 0,
+                avg_test_accuracy REAL NOT NULL DEFAULT 0.0,
+                avg_runtime_ms REAL NOT NULL DEFAULT 0.0,
+                last_error_signature TEXT NOT NULL DEFAULT '',
+                error_repeat_count INTEGER NOT NULL DEFAULT 0,
+                review_interval_days INTEGER NOT NULL DEFAULT 1,
+                ease_factor REAL NOT NULL DEFAULT 2.5,
+                next_review_at TEXT DEFAULT NULL,
+                last_practiced_at TEXT DEFAULT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, language, topic_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS coding_assessments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                language TEXT NOT NULL,
+                topic_id TEXT NOT NULL,
+                score_pct INTEGER NOT NULL DEFAULT 0,
+                passed INTEGER NOT NULL DEFAULT 0,
+                correct_count INTEGER NOT NULL DEFAULT 0,
+                total_count INTEGER NOT NULL DEFAULT 0,
+                answers_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS coding_recommendations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                language TEXT NOT NULL,
+                kind TEXT NOT NULL DEFAULT 'next_topic',
+                topic_id TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL,
+                rationale TEXT NOT NULL DEFAULT '',
+                recommended_difficulty TEXT NOT NULL DEFAULT 'Beginner',
+                action_target TEXT NOT NULL DEFAULT '',
+                source TEXT NOT NULL DEFAULT 'deterministic',
+                created_at TEXT NOT NULL
+            );
         """)
 
         # Migrate existing users table if created before Phase 1
@@ -450,6 +499,15 @@ def init_db(db_path):
 
             CREATE INDEX IF NOT EXISTS idx_coding_mentor_sessions_user
             ON coding_mentor_sessions(user_id, updated_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_concept_mastery_user_lang
+            ON coding_concept_mastery(user_id, language, status);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_assessments_user_lang
+            ON coding_assessments(user_id, language, topic_id, created_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_recommendations_user_lang
+            ON coding_recommendations(user_id, language, created_at DESC);
         """)
 
         connection.commit()

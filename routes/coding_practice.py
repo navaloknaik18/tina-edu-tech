@@ -7,7 +7,7 @@ from typing import Deque, Dict
 
 from flask import Blueprint, current_app, g, jsonify, render_template, request
 
-from services.coding import curriculum, execution_service, mentor_service, progress_service
+from services.coding import adaptive_engine, curriculum, execution_service, mentor_service, progress_service, roadmap_catalog
 from services.jarvis import memory_service
 
 coding_practice_bp = Blueprint("coding_practice", __name__)
@@ -198,6 +198,13 @@ def submit_solution():
         runtime_ms=runtime_ms,
         execution_source=execution_source,
     )
+    updated_mastery = adaptive_engine.update_mastery_from_submission(
+        uid,
+        full_problem["language"],
+        problem_id,
+        evaluation["status"],
+        stderr=stderr,
+    )
     prog = progress_service.get_progress_dashboard(uid)
     return jsonify({
         "success": True,
@@ -209,6 +216,7 @@ def submit_solution():
             "runtime_ms": submission["runtime_ms"],
         },
         "evaluation": evaluation,
+        "mastery_updates": updated_mastery,
         "progress": prog,
     }), 201
 
@@ -307,3 +315,98 @@ def get_progress():
 def get_submissions():
     language = request.args.get("language")
     return jsonify({"success": True, "submissions": progress_service.list_submissions(_uid(), language=language)})
+
+
+# ---- Personalized Roadmap & Adaptive Learning Engine ----
+
+@coding_practice_bp.get("/api/coding/roadmap")
+def get_roadmap():
+    language = request.args.get("language", "python").strip().lower()
+    try:
+        roadmap = adaptive_engine.build_personalized_roadmap(_uid(), language)
+        return jsonify({"success": True, "roadmap": roadmap})
+    except ValueError as exc:
+        return _error(str(exc), 400)
+
+
+@coding_practice_bp.get("/api/coding/readiness")
+def get_readiness():
+    language = request.args.get("language", "python").strip().lower()
+    try:
+        roadmap = adaptive_engine.build_personalized_roadmap(_uid(), language)
+        return jsonify({"success": True, "language": roadmap["language"], "readiness": roadmap["readiness"]})
+    except ValueError as exc:
+        return _error(str(exc), 400)
+
+
+@coding_practice_bp.get("/api/coding/assessments/<language>/<topic_id>")
+def get_topic_assessment(language: str, topic_id: str):
+    node = roadmap_catalog.get_topic_node(language, topic_id)
+    if node is None:
+        return _error("Topic not found for this language.", 404)
+    questions = roadmap_catalog.get_assessment_questions(topic_id, include_answers=False)
+    if not questions:
+        return _error("No short assessment is configured for this topic yet.", 404)
+    return jsonify({
+        "success": True,
+        "language": language.lower(),
+        "topic_id": topic_id,
+        "topic_title": node["title"],
+        "questions": questions,
+    })
+
+
+@coding_practice_bp.post("/api/coding/assessments/<language>/<topic_id>/submit")
+def submit_topic_assessment(language: str, topic_id: str):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("answers"), dict):
+        return _error("Send a JSON object with an 'answers' map.")
+    try:
+        result = adaptive_engine.submit_assessment(_uid(), language, topic_id, data["answers"])
+        roadmap = adaptive_engine.build_personalized_roadmap(_uid(), language)
+        return jsonify({"success": True, "assessment": result, "roadmap": roadmap}), 201
+    except LookupError as exc:
+        return _error(str(exc), 404)
+    except ValueError as exc:
+        return _error(str(exc), 400)
+
+
+@coding_practice_bp.get("/api/coding/recommendations")
+def get_recommendations():
+    language = request.args.get("language")
+    return jsonify({"success": True, "recommendations": adaptive_engine.list_recommendations(_uid(), language=language)})
+
+
+@coding_practice_bp.post("/api/coding/recommendations")
+def create_recommendations():
+    uid = _uid()
+    if not _allow_rate(_MENTOR_HITS, uid, MENTOR_LIMIT_PER_MIN):
+        return _error("Too many recommendation requests. Wait a moment and try again.", 429)
+    data = request.get_json(silent=True) or {}
+    language = str(data.get("language", "python")).strip().lower()
+    try:
+        result = adaptive_engine.generate_recommendations(
+            uid,
+            language,
+            ai_client=current_app.extensions.get("tina_ai_client"),
+            model=current_app.config.get("GROQ_MODEL"),
+            answer_fn=current_app.extensions.get("tina_generate_verified_answer"),
+        )
+        return jsonify({"success": True, **result}), 201
+    except ValueError as exc:
+        return _error(str(exc), 400)
+
+
+@coding_practice_bp.post("/api/coding/study-plan")
+def create_study_plan():
+    data = request.get_json(silent=True) or {}
+    language = str(data.get("language", "python")).strip().lower()
+    try:
+        mins = int(data.get("minutes_per_day", 45))
+    except (TypeError, ValueError):
+        mins = 45
+    try:
+        plan = adaptive_engine.build_weekly_study_plan(_uid(), language, minutes_per_day=mins)
+        return jsonify({"success": True, "plan": plan})
+    except ValueError as exc:
+        return _error(str(exc), 400)

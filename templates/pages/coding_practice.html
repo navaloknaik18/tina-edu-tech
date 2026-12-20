@@ -27,6 +27,7 @@
   <button type="button" class="cp-tab" data-mode="challenge" role="tab">Challenge</button>
   <button type="button" class="cp-tab" data-mode="interview" role="tab">Interview</button>
   <button type="button" class="cp-tab" data-mode="project" role="tab">Projects</button>
+  <button type="button" class="cp-tab" data-mode="roadmap" role="tab">My Roadmap</button>
   <button type="button" class="cp-tab" data-mode="progress" role="tab">Progress</button>
 </div>
 
@@ -113,6 +114,56 @@
       </form>
     </article>
   </div>
+</section>
+
+<section id="cpRoadmapView" class="cp-roadmap-view" hidden>
+  <div class="cp-progress-grid" style="margin-bottom:16px">
+    <article class="panel">
+      <p class="eyebrow">SKILL READINESS</p>
+      <h2 id="cpReadinessTitle">Analyzing readiness…</h2>
+      <div class="cp-bar-track" style="margin:10px 0"><div class="cp-bar-fill" id="cpReadinessBar" style="width:0%"></div></div>
+      <p class="muted" id="cpReadinessSummary">Complete problems and short assessments to unlock readiness estimates.</p>
+    </article>
+    <article class="panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">AI ADAPTIVE MENTOR</p><h2>Next best actions</h2></div>
+        <button type="button" class="button button-primary" id="cpGenRecsBtn">Refresh recs</button>
+      </div>
+      <p class="muted" id="cpCoachSummary">Click Refresh recs for recommendations grounded in your actual SQLite progress.</p>
+      <div id="cpRecsList" class="cp-test-table"></div>
+    </article>
+  </div>
+
+  <article class="panel" style="margin-bottom:16px">
+    <div class="panel-heading">
+      <div><p class="eyebrow">PERSONALIZED 6-LEVEL ROADMAP</p><h2 id="cpRoadmapHeading">Your adaptive path</h2></div>
+      <span class="level-badge" id="cpRoadmapPct">0%</span>
+    </div>
+    <p class="muted" style="margin-top:0">Mastery requires multiple observations and verified passes — viewing lessons alone never marks a topic mastered.</p>
+    <div id="cpRoadmapGrid" class="cp-roadmap-grid"></div>
+  </article>
+
+  <article class="panel" id="cpAssessmentPanel" hidden style="margin-bottom:16px">
+    <div class="panel-heading">
+      <div><p class="eyebrow">CONCEPT ASSESSMENT</p><h2 id="cpAssessTitle">Check your understanding</h2></div>
+      <button type="button" class="button button-secondary" id="cpAssessClose">Close</button>
+    </div>
+    <form id="cpAssessForm" class="cp-test-table"></form>
+    <div class="cp-actions"><button type="button" class="button button-primary" id="cpAssessSubmit">Submit assessment</button></div>
+    <div id="cpAssessResult" class="cp-test-table" style="margin-top:10px"></div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">WEEKLY STUDY PLANNER</p><h2>7-day adaptive schedule</h2></div>
+      <div class="cp-actions" style="margin:0">
+        <label class="muted" for="cpPlanMinutes">Min/day</label>
+        <input id="cpPlanMinutes" type="number" min="15" max="180" value="45" style="width:74px">
+        <button type="button" class="button button-secondary" id="cpStudyPlanBtn">Generate plan</button>
+      </div>
+    </div>
+    <div id="cpStudyPlanList" class="cp-test-table"><p class="muted">Generate a personalized 7-day plan based on your weak, revision-due, and upcoming topics.</p></div>
+  </article>
 </section>
 
 <section id="cpProgressView" class="cp-progress-grid" hidden>

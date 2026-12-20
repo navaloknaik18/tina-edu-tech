@@ -341,6 +341,18 @@ def export_user_data():
         "SELECT project_id, milestone_index, completed, updated_at FROM coding_project_milestones WHERE user_id = ?",
         (uid,),
     ).fetchall()
+    coding_concept_mastery = conn.execute(
+        "SELECT language, topic_id, mastery_score, confidence, status, attempts, passes, fails, avg_test_accuracy, error_repeat_count, review_interval_days, next_review_at, last_practiced_at, updated_at FROM coding_concept_mastery WHERE user_id = ? ORDER BY language, topic_id",
+        (uid,),
+    ).fetchall()
+    coding_assessments = conn.execute(
+        "SELECT id, language, topic_id, score_pct, passed, correct_count, total_count, created_at FROM coding_assessments WHERE user_id = ? ORDER BY created_at DESC",
+        (uid,),
+    ).fetchall()
+    coding_recommendations = conn.execute(
+        "SELECT id, language, kind, topic_id, title, rationale, recommended_difficulty, action_target, source, created_at FROM coding_recommendations WHERE user_id = ? ORDER BY created_at DESC",
+        (uid,),
+    ).fetchall()
     settings = _get_user_settings(conn, uid)
 
     parsed_chats = []
@@ -381,6 +393,9 @@ def export_user_data():
         "email_drafts": [dict(row) for row in email_drafts],
         "coding_submissions": [dict(row) for row in coding_submissions],
         "coding_project_milestones": [dict(row) for row in coding_project_milestones],
+        "coding_concept_mastery": [dict(row) for row in coding_concept_mastery],
+        "coding_assessments": [dict(row) for row in coding_assessments],
+        "coding_recommendations": [dict(row) for row in coding_recommendations],
     }
 
     log_audit(uid, "data_exported")
@@ -421,6 +436,9 @@ def delete_account():
     conn.execute("DELETE FROM coding_submissions WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM coding_project_milestones WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM coding_mentor_sessions WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM coding_concept_mastery WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM coding_assessments WHERE user_id = ?", (uid,))
+    conn.execute("DELETE FROM coding_recommendations WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM chats WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM notes WHERE user_id = ?", (uid,))
     conn.execute("DELETE FROM user_settings WHERE user_id = ?", (uid,))
