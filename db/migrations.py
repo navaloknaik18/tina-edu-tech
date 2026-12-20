@@ -294,6 +294,128 @@ def init_db(db_path):
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS coding_submissions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                problem_id TEXT NOT NULL,
+                language TEXT NOT NULL,
+                mode TEXT NOT NULL DEFAULT 'practice',
+                topic TEXT NOT NULL DEFAULT 'general',
+                difficulty TEXT NOT NULL DEFAULT 'Beginner',
+                code TEXT NOT NULL DEFAULT '',
+                stdin_input TEXT NOT NULL DEFAULT '',
+                stdout TEXT NOT NULL DEFAULT '',
+                stderr TEXT NOT NULL DEFAULT '',
+                passed_count INTEGER NOT NULL DEFAULT 0,
+                total_count INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'attempted',
+                runtime_ms INTEGER NOT NULL DEFAULT 0,
+                execution_source TEXT NOT NULL DEFAULT 'none',
+                ai_feedback TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS coding_project_milestones (
+                user_id INTEGER NOT NULL,
+                project_id TEXT NOT NULL,
+                milestone_index INTEGER NOT NULL,
+                completed INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, project_id, milestone_index)
+            );
+
+            CREATE TABLE IF NOT EXISTS coding_mentor_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                problem_id TEXT NOT NULL,
+                language TEXT NOT NULL,
+                mode TEXT NOT NULL DEFAULT 'practice',
+                messages_json TEXT NOT NULL DEFAULT '[]',
+                updated_at TEXT NOT NULL,
+                UNIQUE(user_id, problem_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS coding_concept_mastery (
+                user_id INTEGER NOT NULL,
+                language TEXT NOT NULL,
+                topic_id TEXT NOT NULL,
+                mastery_score REAL NOT NULL DEFAULT 0.0,
+                confidence REAL NOT NULL DEFAULT 0.0,
+                status TEXT NOT NULL DEFAULT 'not_started',
+                attempts INTEGER NOT NULL DEFAULT 0,
+                passes INTEGER NOT NULL DEFAULT 0,
+                fails INTEGER NOT NULL DEFAULT 0,
+                avg_test_accuracy REAL NOT NULL DEFAULT 0.0,
+                avg_runtime_ms REAL NOT NULL DEFAULT 0.0,
+                last_error_signature TEXT NOT NULL DEFAULT '',
+                error_repeat_count INTEGER NOT NULL DEFAULT 0,
+                review_interval_days INTEGER NOT NULL DEFAULT 1,
+                ease_factor REAL NOT NULL DEFAULT 2.5,
+                next_review_at TEXT DEFAULT NULL,
+                last_practiced_at TEXT DEFAULT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (user_id, language, topic_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS coding_assessments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                language TEXT NOT NULL,
+                topic_id TEXT NOT NULL,
+                score_pct INTEGER NOT NULL DEFAULT 0,
+                passed INTEGER NOT NULL DEFAULT 0,
+                correct_count INTEGER NOT NULL DEFAULT 0,
+                total_count INTEGER NOT NULL DEFAULT 0,
+                answers_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS coding_recommendations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                language TEXT NOT NULL,
+                kind TEXT NOT NULL DEFAULT 'next_topic',
+                topic_id TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL,
+                rationale TEXT NOT NULL DEFAULT '',
+                recommended_difficulty TEXT NOT NULL DEFAULT 'Beginner',
+                action_target TEXT NOT NULL DEFAULT '',
+                source TEXT NOT NULL DEFAULT 'deterministic',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS coding_contests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                template_id TEXT NOT NULL DEFAULT 'custom',
+                title TEXT NOT NULL,
+                difficulty TEXT NOT NULL DEFAULT 'Mixed',
+                language TEXT NOT NULL DEFAULT 'python',
+                problem_ids_json TEXT NOT NULL DEFAULT '[]',
+                duration_minutes INTEGER NOT NULL DEFAULT 30,
+                status TEXT NOT NULL DEFAULT 'active',
+                score INTEGER NOT NULL DEFAULT 0,
+                max_score INTEGER NOT NULL DEFAULT 0,
+                started_at TEXT NOT NULL,
+                ends_at TEXT NOT NULL,
+                completed_at TEXT DEFAULT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS coding_contest_submissions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                contest_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                problem_id TEXT NOT NULL,
+                language TEXT NOT NULL,
+                passed_count INTEGER NOT NULL DEFAULT 0,
+                total_count INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'failed',
+                points INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (contest_id) REFERENCES coding_contests(id) ON DELETE CASCADE
+            );
         """)
 
         # Migrate existing users table if created before Phase 1
@@ -400,6 +522,30 @@ def init_db(db_path):
 
             CREATE INDEX IF NOT EXISTS idx_email_drafts_user
             ON email_drafts(user_id, updated_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_submissions_user_lang
+            ON coding_submissions(user_id, language, created_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_submissions_user_problem
+            ON coding_submissions(user_id, problem_id, status);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_mentor_sessions_user
+            ON coding_mentor_sessions(user_id, updated_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_concept_mastery_user_lang
+            ON coding_concept_mastery(user_id, language, status);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_assessments_user_lang
+            ON coding_assessments(user_id, language, topic_id, created_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_recommendations_user_lang
+            ON coding_recommendations(user_id, language, created_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_contests_user_status
+            ON coding_contests(user_id, status, created_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_coding_contest_subs_contest
+            ON coding_contest_submissions(contest_id, problem_id);
         """)
 
         connection.commit()

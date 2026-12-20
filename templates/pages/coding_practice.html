@@ -1,0 +1,250 @@
+{% extends 'base.html' %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='coding_practice.css') }}">
+{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">TINA CODING MENTOR</p>
+    <h1>Coding practice</h1>
+    <p class="muted">Learn, practice, debug, and track mastery across Python, C, C++, Java, JavaScript, and SQL.</p>
+  </div>
+  <button type="button" class="button button-secondary" id="cpDailyBtn">Load daily challenge</button>
+</div>
+
+<section class="cp-stats-ribbon" aria-label="Coding progress summary">
+  <article class="cp-stat"><span>Problems Solved</span><b id="cpStatSolved">0</b></article>
+  <article class="cp-stat"><span>Total Attempts</span><b id="cpStatAttempts">0</b></article>
+  <article class="cp-stat"><span>Accuracy</span><b id="cpStatAccuracy">0%</b></article>
+  <article class="cp-stat"><span>Adaptive Level</span><b id="cpStatLevel">Beginner</b></article>
+  <article class="cp-stat"><span>Active Days</span><b id="cpStatDays">0</b></article>
+</section>
+
+<div class="cp-mode-tabs" id="cpModeTabs" role="tablist" aria-label="Learning modes">
+  <button type="button" class="cp-tab active" data-mode="practice" role="tab">Practice</button>
+  <button type="button" class="cp-tab" data-mode="learn" role="tab">Learn</button>
+  <button type="button" class="cp-tab" data-mode="debug" role="tab">Debug</button>
+  <button type="button" class="cp-tab" data-mode="challenge" role="tab">Challenge</button>
+  <button type="button" class="cp-tab" data-mode="interview" role="tab">Interview</button>
+  <button type="button" class="cp-tab" data-mode="project" role="tab">Projects</button>
+  <button type="button" class="cp-tab" data-mode="roadmap" role="tab">My Roadmap</button>
+  <button type="button" class="cp-tab" data-mode="arena" role="tab">DSA &amp; Arena</button>
+  <button type="button" class="cp-tab" data-mode="progress" role="tab">Progress</button>
+</div>
+
+<div class="cp-lang-bar" id="cpLangBar" aria-label="Programming language selector">
+  <span class="cp-runner-badge" id="cpRunnerBadge">Isolated execution ready</span>
+</div>
+
+<section class="cp-workspace" id="cpWorkspace">
+  <aside class="panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">CURRICULUM</p><h2>Problems &amp; lessons</h2></div>
+      <span class="muted" id="cpProblemCount">0</span>
+    </div>
+    <div id="cpProblemList" class="cp-problem-list"></div>
+  </aside>
+
+  <div class="cp-main">
+    <article class="panel">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow" id="cpProblemMeta">SELECT A PROBLEM</span>
+          <h2 id="cpProblemTitle">Choose a challenge to start</h2>
+        </div>
+        <span class="level-badge" id="cpProblemLevel"></span>
+      </div>
+      <p class="muted" id="cpProblemDesc">Pick any language and mode to practice with TINA Coding Mentor.</p>
+
+      <div id="cpLessonBox" class="cp-lesson-box" hidden></div>
+      <div id="cpMilestonesBox" class="cp-milestones-box" hidden></div>
+      <div id="cpFollowupsBox" class="cp-lesson-box" hidden></div>
+
+      <label class="field-label" for="cpCodeInput">Code Editor <span class="muted" id="cpEditorLangLabel">(Python)</span></label>
+      <div class="cp-editor-shell">
+        <pre class="cp-editor-highlight" id="cpCodeHighlight" aria-hidden="true"></pre>
+        <textarea class="cp-editor-input" id="cpCodeInput" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Code editor"></textarea>
+      </div>
+
+      <label class="field-label" style="margin-top:10px" for="cpStdin">Custom Input (stdin)</label>
+      <textarea id="cpStdin" rows="2" maxlength="4000" placeholder="Optional custom input passed to your program…"></textarea>
+
+      <div class="cp-actions">
+        <button type="button" class="button button-primary" id="cpRunBtn">▶ Run Code</button>
+        <button type="button" class="button button-secondary" id="cpSubmitBtn">✓ Submit &amp; Evaluate</button>
+        <button type="button" class="button button-secondary" id="cpResetBtn">Reset</button>
+        <span class="cp-exec-status" id="cpExecStatus">Ready</span>
+      </div>
+    </article>
+
+    <article class="panel">
+      <div class="cp-console-grid">
+        <div>
+          <p class="eyebrow">OUTPUT CONSOLE</p>
+          <pre class="cp-console-box" id="cpStdout">Run your code to see output here.</pre>
+        </div>
+        <div>
+          <p class="eyebrow">ERROR CONSOLE</p>
+          <pre class="cp-console-box is-error" id="cpStderr">No errors.</pre>
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <p class="eyebrow">TEST-CASE RESULTS</p>
+        <div id="cpTestResults" class="cp-test-table"><p class="muted">Click Submit &amp; Evaluate to run real test cases.</p></div>
+      </div>
+    </article>
+
+    <article class="panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">AI PROGRAMMING MENTOR</p><h2>TINA Coding Mentor</h2></div>
+        <span class="muted" id="cpHintCounter">Hint 0</span>
+      </div>
+      <div class="cp-actions" style="margin-top:0;margin-bottom:10px">
+        <button type="button" class="button button-secondary" data-mentor="hint">Get Hint</button>
+        <button type="button" class="button button-secondary" data-mentor="explain">Explain Concept</button>
+        <button type="button" class="button button-secondary" data-mentor="debug">Debug My Code</button>
+        <button type="button" class="button button-secondary" id="cpReviewBtn">AI Code Review</button>
+        <button type="button" class="button button-secondary" data-mentor="complexity">Complexity</button>
+        <button type="button" class="button button-secondary" data-mentor="alternative">Alternative Solution</button>
+        <button type="button" class="button button-secondary" data-mentor="interview_followup">Interview Qs</button>
+        <button type="button" class="button button-secondary" data-mentor="generate_exercise">New Exercise</button>
+      </div>
+      <div class="cp-mentor-reply" id="cpMentorReply" aria-live="polite">Hi! I’m TINA Coding Mentor. Try solving the problem first, and ask for a hint whenever you need a gentle nudge.</div>
+      <form id="cpMentorForm" class="cp-mentor-chat">
+        <input type="text" id="cpMentorInput" maxlength="1000" placeholder="Ask TINA Coding Mentor a question about your code or this topic…">
+        <button type="submit" class="button button-primary">Ask Mentor</button>
+      </form>
+    </article>
+  </div>
+</section>
+
+<section id="cpRoadmapView" class="cp-roadmap-view" hidden>
+  <div class="cp-progress-grid" style="margin-bottom:16px">
+    <article class="panel">
+      <p class="eyebrow">SKILL READINESS</p>
+      <h2 id="cpReadinessTitle">Analyzing readiness…</h2>
+      <div class="cp-bar-track" style="margin:10px 0"><div class="cp-bar-fill" id="cpReadinessBar" style="width:0%"></div></div>
+      <p class="muted" id="cpReadinessSummary">Complete problems and short assessments to unlock readiness estimates.</p>
+    </article>
+    <article class="panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">AI ADAPTIVE MENTOR</p><h2>Next best actions</h2></div>
+        <button type="button" class="button button-primary" id="cpGenRecsBtn">Refresh recs</button>
+      </div>
+      <p class="muted" id="cpCoachSummary">Click Refresh recs for recommendations grounded in your actual SQLite progress.</p>
+      <div id="cpRecsList" class="cp-test-table"></div>
+    </article>
+  </div>
+
+  <article class="panel" style="margin-bottom:16px">
+    <div class="panel-heading">
+      <div><p class="eyebrow">PERSONALIZED 6-LEVEL ROADMAP</p><h2 id="cpRoadmapHeading">Your adaptive path</h2></div>
+      <span class="level-badge" id="cpRoadmapPct">0%</span>
+    </div>
+    <p class="muted" style="margin-top:0">Mastery requires multiple observations and verified passes — viewing lessons alone never marks a topic mastered.</p>
+    <div id="cpRoadmapGrid" class="cp-roadmap-grid"></div>
+  </article>
+
+  <article class="panel" id="cpAssessmentPanel" hidden style="margin-bottom:16px">
+    <div class="panel-heading">
+      <div><p class="eyebrow">CONCEPT ASSESSMENT</p><h2 id="cpAssessTitle">Check your understanding</h2></div>
+      <button type="button" class="button button-secondary" id="cpAssessClose">Close</button>
+    </div>
+    <form id="cpAssessForm" class="cp-test-table"></form>
+    <div class="cp-actions"><button type="button" class="button button-primary" id="cpAssessSubmit">Submit assessment</button></div>
+    <div id="cpAssessResult" class="cp-test-table" style="margin-top:10px"></div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">WEEKLY STUDY PLANNER</p><h2>7-day adaptive schedule</h2></div>
+      <div class="cp-actions" style="margin:0">
+        <label class="muted" for="cpPlanMinutes">Min/day</label>
+        <input id="cpPlanMinutes" type="number" min="15" max="180" value="45" style="width:74px">
+        <button type="button" class="button button-secondary" id="cpStudyPlanBtn">Generate plan</button>
+      </div>
+    </div>
+    <div id="cpStudyPlanList" class="cp-test-table"><p class="muted">Generate a personalized 7-day plan based on your weak, revision-due, and upcoming topics.</p></div>
+  </article>
+</section>
+
+<section id="cpArenaView" class="cp-arena-view" hidden>
+  <div class="cp-progress-grid" style="margin-bottom:16px">
+    <article class="panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">INTERACTIVE VISUAL LAB</p><h2>DSA Visualizer</h2></div>
+        <select id="arenaVizSelect" aria-label="Choose DSA visualizer">
+          <option value="sorting">Sorting (Bubble Sort)</option>
+          <option value="binary_search">Binary Search</option>
+          <option value="stack_queue">Stack &amp; Queue</option>
+          <option value="linked_list">Linked List</option>
+          <option value="tree_traversal">Binary Tree Traversal</option>
+          <option value="graph_traversal">Graph BFS / DFS</option>
+          <option value="recursion">Recursion Call Stack</option>
+        </select>
+      </div>
+      <div id="arenaVizControls" class="cp-actions" style="margin-top:0"></div>
+      <div id="arenaVizCanvas" class="arena-viz-canvas" aria-live="polite"></div>
+      <p class="muted" id="arenaVizNote" style="margin:6px 0 0"></p>
+    </article>
+
+    <article class="panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">INTERVIEW READINESS</p><h2 id="arenaIntTitle">Checking readiness…</h2></div>
+      </div>
+      <p class="muted" id="arenaIntNote"></p>
+      <div id="arenaIntList" class="cp-test-table"></div>
+    </article>
+  </div>
+
+  <article class="panel" style="margin-bottom:16px">
+    <div class="panel-heading">
+      <div><p class="eyebrow">COMPETITIVE PROGRAMMING</p><h2>Practice Contests (Individual)</h2></div>
+      <span class="muted">Personal score tracking · Zero fake participants</span>
+    </div>
+    <div id="arenaContestTemplates" class="cp-roadmap-grid"></div>
+    <div id="arenaActiveContest" class="cp-lesson-box" hidden style="margin-top:14px"></div>
+    <div style="margin-top:14px">
+      <p class="eyebrow">YOUR CONTEST HISTORY</p>
+      <div id="arenaContestHistory" class="cp-test-table"></div>
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">DSA LEARNING CENTRE</p><h2>16 Core Topics</h2></div>
+      <select id="arenaDsaFilter" aria-label="Filter DSA difficulty">
+        <option value="all">All levels</option>
+        <option value="Beginner">Beginner</option>
+        <option value="Intermediate">Intermediate</option>
+        <option value="Advanced">Advanced</option>
+      </select>
+    </div>
+    <div id="arenaDsaGrid" class="cp-roadmap-grid"></div>
+  </article>
+</section>
+
+<section id="cpProgressView" class="cp-progress-grid" hidden>
+  <article class="panel">
+    <p class="eyebrow">LANGUAGE MASTERY</p>
+    <h2>Progress by language</h2>
+    <div id="cpLangBars"></div>
+  </article>
+  <article class="panel">
+    <p class="eyebrow">INSIGHTS &amp; ACHIEVEMENTS</p>
+    <h2>Weak topics &amp; badges</h2>
+    <div id="cpWeakTopics"></div>
+    <div id="cpAchievements" style="margin-top:12px"></div>
+    <div id="cpRecommended" style="margin-top:12px"></div>
+  </article>
+  <article class="panel" style="grid-column:1 / -1">
+    <p class="eyebrow">SUBMISSION HISTORY</p>
+    <h2>Recent attempts</h2>
+    <div id="cpSubmissionsList"></div>
+  </article>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='coding_practice.js') }}" defer></script>
+<script src="{{ url_for('static', filename='coding_arena.js') }}" defer></script>
+{% endblock %}

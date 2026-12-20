@@ -5,10 +5,10 @@
 > Backup archive preserved at `origin/backup/local-main-after-force` (`f997488`).
 
 ## 1. Architecture Summary
-- **Backend:** Python 3.13, Flask 3.1, SQLite (WAL + foreign keys, **25 tables**), Gunicorn (`render.yaml`), Authlib (Google OAuth 2.0), Groq SDK, Pillow, cryptography (Fernet).
+- **Backend:** Python 3.13, Flask 3.1, SQLite (WAL + foreign keys, **33 tables**), Gunicorn (`render.yaml`), Authlib (Google OAuth 2.0), Groq SDK, Pillow, cryptography (Fernet).
 - **Frontend:** Existing Jinja2 multi-page portal (`templates/base.html` + 17 pages), legacy single-page workspace at `/classic`, `static/portal.css`, `static/portal.js`, `static/voice.js`, `static/jarvis.js`.
 - **Unified Assistant Engine:** Single `/api/chat` interface integrates Groq educational chat, native image generation, honest video-unavailable notice, AND JARVIS multi-agent task orchestration (`orchestrator.orchestrate_request`) with persistent approvals and audit logs.
-- **Blueprints (14):** `ai_studio`, `auth`, `automation`, `coding_lab`, `companion`, `discovery`, `hackathons`, `integrations`, `jarvis`, `learning_labs`, `learning_tools`, `notes`, `productivity`, `voice`.
+- **Blueprints (15):** `ai_studio`, `auth`, `automation`, `coding_lab`, `coding_practice`, `companion`, `discovery`, `hackathons`, `integrations`, `jarvis`, `learning_labs`, `learning_tools`, `notes`, `productivity`, `voice`.
 
 ## 2. Feature Status
 ### Completed & Tested
@@ -21,7 +21,8 @@
 - Student learning tools: Study Notes CRUD + AI generation (`POST /api/notes/generate`), Mermaid flowcharts (`/api/learning/flowchart`), AI quizzes (`/api/learning/quiz`), PDF parser/Q&A endpoint (`/api/learning/pdf`, optional `pypdf`), Programming/Physics/Chemistry labs, Progress tracking.
 - Career center: 6 roadmaps (`aiml`, `fullstack`, `software`, `cybersecurity`, `agriculture`, `bba`), resume skill-gap analyzer (`/api/careers/analyze-resume`), verified remote job feeds, Hackathon planner.
 - Productivity suite: daily tasks, reminders, daily summary, and local-only email drafts (`/api/productivity/*` — never auto-sends).
-- Render Blueprint (`render.yaml`) and `API_INTEGRATIONS.md`.
+- **TINA AI Coding Practice Agent (`/coding-practice` & `/api/coding/*`):** 6 languages (`Python`, `C`, `C++`, `Java`, `JavaScript`, `SQL`), 6 modes (`Learn`, `Practice`, `Debug`, `Challenge`, `Interview`, `Projects`), syntax-highlighted editor, isolated browser execution (JS Web Worker, lazy Pyodide, lazy `sql.js`), optional remote Piston sandbox for C/C++/Java, real output/test-case verification (server never trusts spoofed `passed=True`), progressive hints, adaptive TINA Coding Mentor, weak-topic analytics, project milestones, and achievements. Preserves `/programming-lab` untouched.
+- **Render Blueprint (`render.yaml`) and `API_INTEGRATIONS.md`.**
 
 ### Honestly Incomplete / Provider-Gated
 - **Video generation:** Not connected (no free video API configured); `/api/chat` and `/api/studio/status` explicitly report unavailability.
