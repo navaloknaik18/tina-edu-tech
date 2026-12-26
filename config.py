@@ -44,6 +44,14 @@ class Config:
     OPENAI_IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-2.5-sunburst").strip()
     YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY", "").strip()
 
+    # Arena AI Gateway Configuration (https://platform.arena.ai/docs/api)
+    # Credentials must come strictly from environment variables / local .env.
+    ARENA_API_KEY = os.getenv("ARENA_API_KEY", "").strip()
+    ARENA_API_BASE_URL = os.getenv("ARENA_API_BASE_URL", "https://api.arena.ai/v1").strip().rstrip("/")
+    ARENA_TIMEOUT_SECONDS = int(os.getenv("ARENA_TIMEOUT_SECONDS", "20"))
+    ARENA_MAX_RETRIES = int(os.getenv("ARENA_MAX_RETRIES", "2"))
+    ARENA_MODELS_CACHE_TTL = int(os.getenv("ARENA_MODELS_CACHE_TTL", "300"))
+
     AI_TEMPERATURE = float(os.getenv("AI_TEMPERATURE", "0.2"))
     MAX_HISTORY_MESSAGES = int(os.getenv("MAX_HISTORY_MESSAGES", "12"))
     MAX_QUESTION_LENGTH = int(os.getenv("MAX_QUESTION_LENGTH", "4000"))

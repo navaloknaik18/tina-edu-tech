@@ -416,6 +416,23 @@ def init_db(db_path):
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (contest_id) REFERENCES coding_contests(id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS arena_media_jobs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                media_type TEXT NOT NULL,
+                mode TEXT NOT NULL DEFAULT 'text_to_image',
+                prompt TEXT NOT NULL,
+                model TEXT NOT NULL DEFAULT '',
+                provider TEXT NOT NULL DEFAULT 'arena',
+                status TEXT NOT NULL DEFAULT 'pending',
+                error_message TEXT NOT NULL DEFAULT '',
+                external_job_id TEXT NOT NULL DEFAULT '',
+                mime_type TEXT NOT NULL DEFAULT '',
+                media_data BLOB DEFAULT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
         """)
 
         # Migrate existing users table if created before Phase 1
@@ -546,6 +563,9 @@ def init_db(db_path):
 
             CREATE INDEX IF NOT EXISTS idx_coding_contest_subs_contest
             ON coding_contest_submissions(contest_id, problem_id);
+
+            CREATE INDEX IF NOT EXISTS idx_arena_media_jobs_user
+            ON arena_media_jobs(user_id, created_at DESC);
         """)
 
         connection.commit()

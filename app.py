@@ -22,6 +22,7 @@ from routes.learning_labs import learning_labs_bp
 from routes.learning_tools import learning_tools_bp
 from routes.productivity import productivity_bp
 from routes.ai_studio import ai_studio_bp
+from routes.arena import arena_bp
 from routes.hackathons import hackathons_bp
 from routes.discovery import discovery_bp
 from routes.automation import automation_bp
@@ -56,6 +57,7 @@ app.register_blueprint(coding_lab_bp)
 app.register_blueprint(coding_practice_bp)
 app.register_blueprint(learning_labs_bp)
 app.register_blueprint(ai_studio_bp)
+app.register_blueprint(arena_bp)
 app.register_blueprint(hackathons_bp)
 app.register_blueprint(discovery_bp)
 app.register_blueprint(integrations_bp)
