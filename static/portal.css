@@ -95,3 +95,43 @@ body.light-mode .chat-table th{background:#f2effd;color:#2a2346}
 body.light-mode .chat-code-block{background:#151b2f;border-color:rgba(58,72,117,.28)}
 body.light-mode .chat-code-header{background:#1c243d}
 body.light-mode .chat-code-lang{color:#a8b3d1}
+
+/* Arena AI Creative Studio Menu & Status UI */
+.creative-mode-bar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:0 14px 10px}
+.creative-mode-pill{min-height:30px;padding:0 11px;border:1px solid var(--border);border-radius:999px;background:rgba(255,255,255,.03);color:var(--muted);font-size:10px;font-weight:700;cursor:pointer;transition:border-color .16s,background .16s,color .16s}
+.creative-mode-pill:hover{border-color:rgba(157,124,255,.45);color:var(--text)}
+.creative-mode-pill.active{border-color:rgba(157,124,255,.72);background:rgba(134,108,255,.22);color:#f3eeff}
+.creative-provider-badge{margin-left:auto;padding:4px 9px;border:1px solid var(--border);border-radius:999px;font-size:9px;font-weight:700;color:var(--muted)}
+.creative-provider-badge.is-ok{border-color:rgba(93,215,176,.35);background:rgba(93,215,176,.09);color:#8ce8c8}
+.creative-provider-badge.is-warn{border-color:rgba(244,198,115,.35);background:rgba(244,198,115,.09);color:#f6d48a}
+.arena-studio-panel{margin:0 14px 10px;padding:13px;border:1px solid var(--border-strong);border-radius:13px;background:linear-gradient(145deg,rgba(23,28,51,.96),rgba(14,19,37,.98));display:grid;gap:10px}
+.arena-studio-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.arena-studio-head h3{margin:0;font:650 14px Manrope,sans-serif}
+.arena-notice{margin:0;padding:8px 10px;border:1px solid rgba(244,198,115,.22);border-radius:9px;background:rgba(244,198,115,.06);color:#ecd8aa;font-size:10px;line-height:1.45}
+.arena-studio-fields{display:grid;gap:8px}
+.arena-studio-fields textarea,.arena-model-field select{width:100%;border:1px solid var(--border);border-radius:9px;background:#0c1224;color:var(--text);padding:8px 10px;font-size:11px;outline:none}
+.arena-studio-fields textarea:focus,.arena-model-field select:focus{border-color:rgba(157,124,255,.65)}
+.arena-studio-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.arena-model-field{flex:1;min-width:180px}
+.arena-upload-btn{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 11px;border:1px dashed var(--border-strong);border-radius:9px;color:#cbd2eb;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap}
+.arena-upload-btn:hover{border-color:rgba(157,124,255,.55);color:#fff}
+.arena-ref-preview{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,.03);font-size:10px;color:var(--muted)}
+.arena-clear-ref{border:0;background:none;color:#ffb4c4;font-size:10px;font-weight:700;cursor:pointer}
+.arena-studio-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.arena-studio-actions .button{min-height:34px;padding:0 12px;font-size:10px}
+.arena-result-area img,.arena-video-player{display:block;max-width:100%;max-height:340px;border-radius:10px;border:1px solid var(--border);margin-bottom:6px}
+.arena-error-box{margin:0;padding:8px 10px;border:1px solid rgba(241,127,153,.32);border-radius:9px;background:rgba(241,127,153,.09);color:#ffc2d0;font-size:10px;line-height:1.45}
+.studio-arena{background:rgba(105,213,229,.12);color:#8be5ee}
+.arena-cap-list{list-style:none;margin:8px 0 14px;padding:0;display:grid;gap:6px;width:100%}
+.arena-cap-item{display:flex;align-items:center;gap:8px;padding:6px 9px;border:1px solid var(--border);border-radius:8px;font-size:10px;background:rgba(255,255,255,.02)}
+.arena-cap-dot{width:14px;text-align:center;font-weight:700;color:var(--muted-2)}
+.arena-cap-item.is-on .arena-cap-dot{color:#6ee2bb}
+.arena-cap-state{margin-left:auto;color:var(--muted-2)}
+body.light-mode .creative-mode-pill{background:#f3f5fc;color:#4a536f}
+body.light-mode .creative-mode-pill.active{background:#e9e3ff;color:#4a357d;border-color:rgba(93,70,178,.42)}
+body.light-mode .arena-studio-panel{background:#f7f8fc}
+body.light-mode .arena-studio-fields textarea,body.light-mode .arena-model-field select{background:#fff;color:#1b2238}
+body.light-mode .arena-notice{background:#fff8e6;border-color:rgba(189,138,34,.28);color:#6d5113}
+body.light-mode .arena-error-box{background:#fff0f3;border-color:rgba(195,70,100,.28);color:#84233b}
+body.light-mode .arena-upload-btn{color:#414a68}
+@media(max-width:560px){.creative-mode-bar{padding-inline:8px}.creative-provider-badge{margin-left:0}.arena-studio-panel{margin-inline:8px}}
