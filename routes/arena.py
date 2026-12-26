@@ -113,6 +113,47 @@ def arena_capabilities():
     })
 
 
+@arena_bp.post("/api/arena/chat")
+def arena_chat():
+    """Explicit opt-in text completion endpoint using Arena's verified POST /v1/chat/completions.
+
+    Does not change TINA's default AI provider (Groq) or existing /api/chat routes.
+    """
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _arena_error_response(ArenaValidationError("Send a valid JSON object."))
+
+    raw_messages = data.get("messages")
+    if raw_messages is None and isinstance(data.get("message"), str):
+        raw_messages = [{"role": "user", "content": data["message"]}]
+
+    model = str(data.get("model") or "arena-auto").strip()
+    max_tokens = data.get("max_tokens", 256)
+    temperature = data.get("temperature", 0.2)
+
+    try:
+        result = _arena_client().chat_completions(
+            raw_messages,
+            model=model,
+            max_tokens=max_tokens,
+            temperature=temperature,
+        )
+        return jsonify({
+            "success": True,
+            **result,
+        })
+    except ArenaError as exc:
+        return _arena_error_response(exc)
+    except Exception:
+        current_app.logger.exception("Unexpected Arena chat endpoint error")
+        return jsonify({
+            "success": False,
+            "error": "An unexpected error occurred while processing the Arena chat request.",
+            "code": "arena_internal_error",
+            "provider": "arena",
+        }), 500
+
+
 @arena_bp.post("/api/arena/images/generate")
 def arena_generate_image():
     """Validate and guard Arena image generation; never fabricates endpoints or swaps providers."""

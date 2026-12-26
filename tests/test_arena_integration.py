@@ -356,3 +356,143 @@ def test_assistant_and_studio_ui_preserve_existing_features(client):
     assert "sk-arena-" not in arena_js
     assert "sk-arena-" not in env_example
     assert "ARENA_API_KEY=\n" in env_example or env_example.endswith("ARENA_API_KEY=")
+
+
+def test_arena_chat_completions_request_parsing_validation_and_errors(client, monkeypatch):
+    # 1. Unconfigured -> 503
+    monkeypatch.setitem(tina_app.app.config, "ARENA_API_KEY", "")
+    monkeypatch.delenv("ARENA_API_KEY", raising=False)
+    unconf = client.post("/api/arena/chat", json={"message": "Hello"})
+    assert unconf.status_code == 503
+    assert unconf.get_json()["code"] == "arena_not_configured"
+
+    # 2. Validation errors
+    monkeypatch.setitem(tina_app.app.config, "ARENA_API_KEY", FAKE_ARENA_KEY)
+    assert client.post("/api/arena/chat", data="bad", content_type="application/json").status_code == 400
+    assert client.post("/api/arena/chat", json={"messages": []}).status_code == 400
+    assert client.post("/api/arena/chat", json={"messages": [{"role": "invalid", "content": "hi"}]}).status_code == 400
+    assert client.post("/api/arena/chat", json={"messages": [{"role": "user", "content": "   "}]}).status_code == 400
+    assert client.post("/api/arena/chat", json={"message": "hi", "model": "   "}).status_code == 400
+    assert client.post("/api/arena/chat", json={"message": "hi", "max_tokens": True}).status_code == 400
+    assert client.post("/api/arena/chat", json={"message": "hi", "max_tokens": 99999}).status_code == 400
+    assert client.post("/api/arena/chat", json={"message": "hi", "temperature": 3.5}).status_code == 400
+
+    # 3. Successful request & response parsing (including arena-auto router metadata)
+    captured = {}
+
+    def fake_chat_ok(method, url, headers=None, json=None, timeout=None):
+        captured["method"] = method
+        captured["url"] = url
+        captured["headers"] = headers or {}
+        captured["json"] = json
+        return DummyArenaResponse(
+            200,
+            {
+                "id": "chatcmpl-arena-test-123",
+                "object": "chat.completion",
+                "model": "arena-router",
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": "Hello from Arena!"},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 9, "completion_tokens": 4, "total_tokens": 13},
+            },
+            headers={"X-Arena-Routing-Mode": "router"},
+        )
+
+    monkeypatch.setattr("services.arena.client.requests.request", fake_chat_ok)
+    ok_res = client.post(
+        "/api/arena/chat",
+        json={"message": "Say hello in three words.", "model": "arena-auto", "max_tokens": 64, "temperature": 0.1},
+    )
+    assert ok_res.status_code == 200
+    raw = ok_res.get_data(as_text=True)
+    assert FAKE_ARENA_KEY not in raw
+
+    body = ok_res.get_json()
+    assert body["success"] is True
+    assert body["provider"] == "arena"
+    assert body["requested_model"] == "arena-auto"
+    assert body["model"] == "arena-router"
+    assert body["routing_mode"] == "router"
+    assert body["content"] == "Hello from Arena!"
+    assert body["finish_reason"] == "stop"
+    assert body["usage"]["total_tokens"] == 13
+
+    assert captured["method"] == "POST"
+    assert captured["url"] == "https://api.arena.ai/v1/chat/completions"
+    assert captured["headers"]["Authorization"] == f"Bearer {FAKE_ARENA_KEY}"
+    assert captured["json"] == {
+        "model": "arena-auto",
+        "messages": [{"role": "user", "content": "Say hello in three words."}],
+        "max_tokens": 64,
+        "temperature": 0.1,
+        "stream": False,
+    }
+
+    # 4. Upstream 400 error message is safely redacted & propagated
+    monkeypatch.setattr(
+        "services.arena.client.requests.request",
+        lambda *a, **kw: DummyArenaResponse(400, {"error": {"message": f"Invalid model for {FAKE_ARENA_KEY}"}}),
+    )
+    err_400 = client.post("/api/arena/chat", json={"message": "hi", "model": "bad-model"})
+    assert err_400.status_code == 400
+    assert FAKE_ARENA_KEY not in err_400.get_data(as_text=True)
+    assert "[REDACTED]" in err_400.get_json()["error"]
+
+    # 4b. Upstream 402 insufficient balance is surfaced honestly without leaking credentials
+    monkeypatch.setattr(
+        "services.arena.client.requests.request",
+        lambda *a, **kw: DummyArenaResponse(
+            402,
+            {"error": {"message": "Your eligible USD balance cannot cover this request."}},
+        ),
+    )
+    err_402 = client.post("/api/arena/chat", json={"message": "hi", "model": "arena-auto"})
+    assert err_402.status_code == 402
+    assert "balance" in err_402.get_json()["error"].lower()
+    assert FAKE_ARENA_KEY not in err_402.get_data(as_text=True)
+
+    # 5. Auth 401 -> 401 without secret leak
+    monkeypatch.setattr(
+        "services.arena.client.requests.request",
+        lambda *a, **kw: DummyArenaResponse(401, {"error": "unauthorized"}),
+    )
+    assert client.post("/api/arena/chat", json={"message": "hi"}).status_code == 401
+
+    # 6. Malformed choice / empty content -> 502
+    monkeypatch.setattr(
+        "services.arena.client.requests.request",
+        lambda *a, **kw: DummyArenaResponse(200, {"choices": []}),
+    )
+    assert client.post("/api/arena/chat", json={"message": "hi"}).status_code == 502
+
+    monkeypatch.setattr(
+        "services.arena.client.requests.request",
+        lambda *a, **kw: DummyArenaResponse(200, {"choices": [{"message": {"role": "assistant", "content": "  "}}]}),
+    )
+    assert client.post("/api/arena/chat", json={"message": "hi"}).status_code == 502
+
+    # 7. Rate limit 429 -> 429
+    clear_arena_cache()
+    monkeypatch.setattr(
+        "services.arena.client.requests.request",
+        lambda *a, **kw: DummyArenaResponse(429, {"error": "rate limit"}, headers={"Retry-After": "12"}),
+    )
+    assert client.post("/api/arena/chat", json={"message": "hi"}).status_code == 429
+
+    # 8. CSRF enforced
+    csrf_res = client.post(
+        "/api/arena/chat",
+        json={"message": "hi"},
+        headers={"X-CSRF-Token": "wrong"},
+    )
+    assert csrf_res.status_code == 403
+
+    # 9. Default AI provider endpoint remains Groq (unchanged)
+    provider_info = client.get("/api/ai/provider").get_json()
+    assert provider_info["provider"] == "groq"
+

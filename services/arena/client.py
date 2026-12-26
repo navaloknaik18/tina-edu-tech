@@ -186,7 +186,13 @@ class ArenaClient:
         except (TypeError, ValueError):
             return 30
 
-    def _request_json(self, method: str, path: str, *, json_body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def _request_json_with_headers(
+        self,
+        method: str,
+        path: str,
+        *,
+        json_body: Optional[Dict[str, Any]] = None,
+    ) -> Tuple[Dict[str, Any], Dict[str, str]]:
         """Execute an authenticated HTTPS request against Arena with retries and secret-safe errors."""
         cooldown = _shared_cache.rate_limit_remaining()
         if cooldown > 0:
@@ -245,7 +251,21 @@ class ArenaClient:
 
             if status >= 400:
                 logger.warning("Arena API returned HTTP %s for %s %s", status, method.upper(), clean_path)
-                raise ArenaUpstreamError(f"Arena AI returned HTTP {status}.", status_code=502)
+                detail = ""
+                try:
+                    err_payload = response.json()
+                    if isinstance(err_payload, dict):
+                        raw_err = err_payload.get("error")
+                        if isinstance(raw_err, dict):
+                            detail = str(raw_err.get("message") or "")
+                        elif isinstance(raw_err, str):
+                            detail = raw_err
+                except (ValueError, TypeError):
+                    detail = ""
+                safe_detail = self._safe_error_message(detail).strip()[:240]
+                msg = f"Arena AI returned HTTP {status}: {safe_detail}" if safe_detail else f"Arena AI returned HTTP {status}."
+                out_status = status if status in (400, 402, 404, 422) else 502
+                raise ArenaUpstreamError(msg, status_code=out_status)
 
             try:
                 payload = response.json()
@@ -256,9 +276,14 @@ class ArenaClient:
             if not isinstance(payload, dict):
                 raise ArenaUpstreamError("Arena AI returned an unexpected response payload.")
 
-            return payload
+            resp_headers = {str(k).lower(): str(v) for k, v in (getattr(response, "headers", None) or {}).items()}
+            return payload, resp_headers
 
         raise ArenaUpstreamError("Arena AI request failed after retries.")
+
+    def _request_json(self, method: str, path: str, *, json_body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        payload, _ = self._request_json_with_headers(method, path, json_body=json_body)
+        return payload
 
     def list_models(self, *, use_cache: bool = True) -> Dict[str, Any]:
         """Dynamically fetch available models via Arena's verified GET /v1/models endpoint."""
@@ -275,6 +300,93 @@ class ArenaClient:
         if use_cache and self.models_cache_ttl > 0:
             _shared_cache.set(cache_key, payload, self.models_cache_ttl)
         return payload
+
+    def chat_completions(
+        self,
+        messages: list[Dict[str, str]],
+        *,
+        model: str = "arena-auto",
+        max_tokens: int = 256,
+        temperature: float = 0.2,
+    ) -> Dict[str, Any]:
+        """Send a non-streaming request to Arena's verified POST /v1/chat/completions endpoint."""
+        from services.arena.exceptions import ArenaValidationError
+
+        if not self.is_configured:
+            raise ArenaConfigurationError()
+
+        clean_model = str(model or "").strip()
+        if not clean_model or len(clean_model) > 160:
+            raise ArenaValidationError("Provide a valid Arena model identifier.")
+
+        if not isinstance(messages, list) or not messages or len(messages) > 50:
+            raise ArenaValidationError("Provide between 1 and 50 chat messages.")
+
+        clean_messages: list[Dict[str, str]] = []
+        for item in messages:
+            if not isinstance(item, dict):
+                raise ArenaValidationError("Each message must be an object with 'role' and 'content'.")
+            role = str(item.get("role") or "").strip().lower()
+            content = item.get("content")
+            if role not in ("system", "user", "assistant") or not isinstance(content, str) or not content.strip():
+                raise ArenaValidationError("Each message requires role in ('system', 'user', 'assistant') and non-empty text content.")
+            clean_messages.append({"role": role, "content": content.strip()[:8000]})
+
+        if isinstance(max_tokens, bool):
+            raise ArenaValidationError("'max_tokens' must be an integer between 1 and 4096.")
+        try:
+            bounded_max_tokens = int(max_tokens)
+        except (TypeError, ValueError) as exc:
+            raise ArenaValidationError("'max_tokens' must be an integer between 1 and 4096.") from exc
+        if bounded_max_tokens < 1 or bounded_max_tokens > 4096:
+            raise ArenaValidationError("'max_tokens' must be an integer between 1 and 4096.")
+
+        if isinstance(temperature, bool):
+            raise ArenaValidationError("'temperature' must be a number between 0 and 2.")
+        try:
+            bounded_temp = float(temperature)
+        except (TypeError, ValueError) as exc:
+            raise ArenaValidationError("'temperature' must be a number between 0 and 2.") from exc
+        if bounded_temp < 0.0 or bounded_temp > 2.0:
+            raise ArenaValidationError("'temperature' must be a number between 0 and 2.")
+
+        body = {
+            "model": clean_model,
+            "messages": clean_messages,
+            "max_tokens": bounded_max_tokens,
+            "temperature": bounded_temp,
+            "stream": False,
+        }
+        payload, resp_headers = self._request_json_with_headers("POST", "/chat/completions", json_body=body)
+
+        choices = payload.get("choices")
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise ArenaUpstreamError("Arena AI returned an invalid chat completion structure.")
+        first_choice = choices[0]
+        message_obj = first_choice.get("message")
+        if not isinstance(message_obj, dict) or not isinstance(message_obj.get("content"), str):
+            raise ArenaUpstreamError("Arena AI returned no assistant text content.")
+        content_text = message_obj["content"].strip()
+        if not content_text:
+            raise ArenaUpstreamError("Arena AI returned an empty completion.")
+
+        raw_usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
+        usage = {
+            "prompt_tokens": raw_usage.get("prompt_tokens"),
+            "completion_tokens": raw_usage.get("completion_tokens"),
+            "total_tokens": raw_usage.get("total_tokens"),
+        }
+
+        return {
+            "id": str(payload.get("id") or ""),
+            "provider": "arena",
+            "requested_model": clean_model,
+            "model": str(payload.get("model") or clean_model),
+            "routing_mode": resp_headers.get("x-arena-routing-mode") or None,
+            "content": content_text,
+            "finish_reason": first_choice.get("finish_reason"),
+            "usage": usage,
+        }
 
     def __repr__(self) -> str:
         status = "configured" if self._api_key else "unconfigured"
